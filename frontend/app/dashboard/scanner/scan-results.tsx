@@ -13,18 +13,21 @@ import {
 } from '@/components/scanner/ReviewCardKit';
 import { PriceCard } from '@/components/scanner/PriceCard';
 import { ScannerFinalTab } from '@/components/scanner/ScannerFinalTab';
+import { TaxDiscountSection } from '@/components/scanner/TaxDiscountSection';
 import { MOCK_SCAN_RESULT } from '@/constants/scannerData';
 import { isDemoScanMode } from '@/constants/scanMode';
 import { Colors } from '@/constants/theme';
 import { useFinalTabPricing } from '@/hooks/useFinalTabPricing';
 import { CART_INVOICE_SOURCE } from '@/hooks/useCartInvoice';
 import { useCartStore } from '@/store/cartStore';
+import { useInvoiceStore } from '@/store/invoiceStore';
 import { useScannerStore } from '@/store/scannerStore';
 import { useWishlistStore } from '@/store/wishlistStore';
 import { cartPieceFromWishlistItem, isBillablePiece } from '@/utils/cartInvoice';
 import { resolveScannedKarat } from '@/utils/formulaUtils';
 import { buildWishlistItem, buildTagCode } from '@/utils/wishlistUtils';
 import { displayItemCode } from '@/utils/itemIdentity';
+import { formatIndianCurrency } from '@/utils/scanPriceCalculation';
 import { KeyboardAwareScrollView } from '@/components/ui/KeyboardAwareScrollView';
 import { parseStoneArraysFromStructuredData } from '@/utils/stoneSequenceUtils';
 
@@ -39,6 +42,15 @@ export default function ScanResultsScreen() {
   const getWishlistItem = useWishlistStore((s) => s.getItemById);
   const isInWishlist = useWishlistStore((s) => s.isInWishlist);
   const demoResult = isDemoScanMode() ? MOCK_SCAN_RESULT : null;
+
+  // Tax and Discount (components/scanner/TaxDiscountSection): what the shop
+  // quotes over the counter. They move the MRP on this screen and nothing
+  // else - the wishlist keeps the priced MRP, and the GST invoice works its
+  // own tax out line by line (owner, 1 Dec 2026).
+  const gstRate = useInvoiceStore((s) => s.gstRate);
+  const [taxOn, setTaxOn] = useState(false);
+  const [typedTax, setTypedTax] = useState<number | null>(null);
+  const [discount, setDiscount] = useState(0);
 
   const [addingToWishlist, setAddingToWishlist] = useState(false);
   const [hasAdded, setHasAdded] = useState(false);
@@ -79,6 +91,20 @@ export default function ScanResultsScreen() {
   const activePricing = isFromWishlist
     ? wishlistItem?.snapshot.pricing ?? livePricing
     : livePricing;
+
+  // The priced MRP, and the one the card shows over it: less the discount,
+  // plus the tax once it is switched on. The tax box starts at the GST rate
+  // applied to the MRP and stays there until the shop types its own; the
+  // discount cannot take the price below nothing.
+  const baseMrp = Number(activePricing.ultimateMrp) || 0;
+  const suggestedTax = Math.round((baseMrp * gstRate) / 100);
+  const taxAmount = typedTax ?? suggestedTax;
+  const appliedDiscount = Math.min(discount, baseMrp);
+  const shownMrp = baseMrp - appliedDiscount + (taxOn ? taxAmount : 0);
+  const mrpDisplay =
+    baseMrp > 0 && shownMrp !== baseMrp
+      ? formatIndianCurrency(shownMrp)
+      : activePricing.ultimateMrpDisplay;
 
   // Hand these exact figures to the invoice, so the bill prints the price shown
   // here instead of asking the server for a second opinion. A wishlist item's
@@ -184,7 +210,7 @@ export default function ScanResultsScreen() {
             <CardHeader title="Scanner Result" onBack={handleBack}>
               <PriceCard
                 label="MRP Rate Amount"
-                amount={activePricing.ultimateMrpDisplay}
+                amount={mrpDisplay}
                 style={styles.mrpCard}
               />
               {/* No price to bill (refused inputs, no live rate): said here,
@@ -223,6 +249,17 @@ export default function ScanResultsScreen() {
                 pricing={activePricing}
                 editable={false}
                 gstNote={demoResult?.gstNote ?? 'MRP = Gold + Stones + Labour + Wastage + Other Charges'}
+                taxAndDiscount={
+                  <TaxDiscountSection
+                    taxPercent={gstRate}
+                    taxOn={taxOn}
+                    onTaxOnChange={setTaxOn}
+                    taxAmount={taxAmount}
+                    onTaxAmountChange={setTypedTax}
+                    discount={discount}
+                    onDiscountChange={setDiscount}
+                  />
+                }
               />
             </KeyboardAwareScrollView>
 

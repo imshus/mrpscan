@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 
@@ -43,6 +43,8 @@ interface ScannerFinalTabProps {
   /** Reader confidence per scanned field ("grossWeight", "diamonds.0.weight"). */
   fieldConfidence?: Record<string, number>;
   editable?: boolean;
+  /** The Tax and Discount rows, which the review screen puts under Other Charges. */
+  taxAndDiscount?: ReactNode;
   canEditPurityPercent?: boolean;
   onFieldChange?: (field: keyof ScanItemData, value: ScanItemData[keyof ScanItemData]) => void;
   onStoneEntryChange?: (
@@ -85,6 +87,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
   diamondShapeOptions,
   fieldConfidence,
   editable = false,
+  taxAndDiscount,
   canEditPurityPercent = true,
   onFieldChange,
   onStoneEntryChange,
@@ -427,6 +430,8 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
           <FinRow label="Other Charges Total" value={pricing.otherChargesDisplay} amount />
         </MetalTile>
       ) : null}
+
+      {taxAndDiscount}
 
       {!editable ? (
         <MrpBreakdownCard

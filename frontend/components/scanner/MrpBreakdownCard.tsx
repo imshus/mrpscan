@@ -1,6 +1,14 @@
+import { StyleSheet, View } from 'react-native';
+
 import { FinRow, MetalTile } from '@/components/scanner/ReviewCardKit';
+import { Colors } from '@/constants/theme';
 
 interface MrpBreakdownCardProps {
+  /** The heading; 'MRP Breakdown' unless a cart's card names itself ('Item 2'). */
+  title?: string;
+  /** Above the figures, over a rule: which tag these are. A cart's cards name theirs. */
+  itemName?: string;
+  itemCode?: string;
   goldAmount: string;
   diamondAmount?: string;
   colorstoneAmount?: string;
@@ -8,27 +16,51 @@ interface MrpBreakdownCardProps {
   /** Present when the piece carries wastage; it is part of the Final MRP. */
   wastageAmount?: string;
   otherChargesTotal?: string;
+  /** 'Final MRP' on its own; 'Item MRP' on one piece of a cart. */
+  finalLabel?: string;
   ultimateMrp: string;
 }
 
 export function MrpBreakdownCard({
+  title = 'MRP Breakdown',
+  itemName,
+  itemCode,
   goldAmount,
   diamondAmount,
   colorstoneAmount,
   labourAmount,
   wastageAmount,
   otherChargesTotal,
+  finalLabel = 'Final MRP',
   ultimateMrp,
 }: MrpBreakdownCardProps) {
   return (
-    <MetalTile title="MRP Breakdown" tone="plain">
+    <MetalTile title={title} tone="plain">
+      {itemName || itemCode ? (
+        // .mb-item: the tag's name and code, ruled off from its figures.
+        // Known by one and not the other, the other reads "—" rather than
+        // the block vanishing.
+        <View style={styles.identity}>
+          <FinRow label="Item Name" value={itemName || '—'} />
+          <FinRow label="Item Code" value={itemCode || '—'} />
+        </View>
+      ) : null}
       <FinRow label="Gold Amount" value={goldAmount} />
       {diamondAmount ? <FinRow label="Diamond Amount" value={diamondAmount} /> : null}
       {colorstoneAmount ? <FinRow label="Colorstone Amount" value={colorstoneAmount} /> : null}
       <FinRow label="Labour Amount" value={labourAmount} />
       {wastageAmount ? <FinRow label="Wastage Amount" value={wastageAmount} /> : null}
       {otherChargesTotal ? <FinRow label="Other Charges Total" value={otherChargesTotal} /> : null}
-      <FinRow label="Final MRP" value={ultimateMrp} amount />
+      <FinRow label={finalLabel} value={ultimateMrp} amount />
     </MetalTile>
   );
 }
+
+const styles = StyleSheet.create({
+  identity: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    paddingBottom: 8,
+    marginBottom: 8,
+  },
+});

@@ -8,7 +8,7 @@ import { GradientView } from '@/components/ui/GradientView';
 import { Colors, Gradients } from '@/constants/theme';
 import { useAuthStore } from '@/store/authStore';
 import { getBusinessProfile } from '@/utils/businessProfile';
-import { formatItemIdentity, resolveItemIdentity } from '@/utils/itemIdentity';
+import { displayItemCode, formatItemIdentity, resolveItemIdentity } from '@/utils/itemIdentity';
 import { PrimaryGreenButton } from '@/components/scanner/PrimaryGreenButton';
 import { ScanScreenWrapper } from '@/components/scanner/ScanScreenWrapper';
 import { BackgroundPattern } from '@/components/ui/BackgroundPattern';
@@ -32,9 +32,10 @@ export default function InvoicePreviewScreen() {
   const scanId = useScannerStore((state) => state.scanId);
 
   const customer = useInvoiceStore((state) => state.customer);
-  // GST Invoice (the customer form) or Estimated Invoice (the MRP Breakdown),
-  // the two tabs the design puts at the top (owner, 28 Nov 2026).
-  const [tab, setTab] = useState<'gst' | 'estimate'>('gst');
+  // Estimated Invoice (the MRP Breakdown, no tax) or GST Invoice (the
+  // customer form, with tax), the two tabs the design puts at the top, in
+  // that order and opening on the estimate (owner, 1 Dec 2026).
+  const [tab, setTab] = useState<'estimate' | 'gst'>('estimate');
   const registration = useAuthStore((state) => state.registration);
   const [eInvoiceNote, setEInvoiceNote] = useState<string | null>(null);
   // Bumped when Preview is refused for a missing name or phone.
@@ -106,9 +107,26 @@ export default function InvoicePreviewScreen() {
     );
   };
 
+  const identity = resolveItemIdentity(scanData);
   const estimateTitle = isCart
     ? `Cart · ${cartInvoice?.pieces.length ?? 0} pieces`
-    : formatItemIdentity(resolveItemIdentity(scanData)) || scanData.sku?.trim() || 'Scanned item';
+    : formatItemIdentity(identity) || scanData.sku?.trim() || 'Scanned item';
+
+  // The scanned tag, named on its card above the figures. Its code is the
+  // shop's matched item code, else the number the tag was printed with.
+  // Nothing known about the tag: the card shows its figures alone rather
+  // than two empty rows.
+  const estimateItem = useMemo(() => {
+    const code = displayItemCode(scanData);
+    return identity.name || code ? { name: identity.name, code } : undefined;
+  }, [identity.name, scanData]);
+
+  // The cart's tags, in its order, so the estimate shows a card for each
+  // rather than one card of sums. A single scan passes none.
+  const estimatePieceNames = useMemo(
+    () => cartInvoice?.pieces.map((piece) => ({ name: piece.item_name, code: piece.tag_code })),
+    [cartInvoice],
+  );
 
   return (
     <ScanScreenWrapper
@@ -126,25 +144,31 @@ export default function InvoicePreviewScreen() {
       <BackgroundPattern />
 
       <View style={styles.tabs}>
-        {(['gst', 'estimate'] as const).map((key) => {
+        {(['estimate', 'gst'] as const).map((key) => {
           const label = key === 'gst' ? 'GST Invoice' : 'Estimated Invoice';
+          const note = key === 'gst' ? '(with tax)' : '(No tax)';
           const active = tab === key;
+          const text = (
+            <>
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+              <Text style={[styles.tabNote, active && styles.tabNoteActive]}>{note}</Text>
+            </>
+          );
           return (
             <Pressable
               key={key}
               onPress={() => setTab(key)}
               accessibilityRole="tab"
+              accessibilityLabel={`${label} ${note}`}
               accessibilityState={{ selected: active }}
               style={styles.tab}
             >
               {active ? (
                 <GradientView colors={Gradients.brand} forceGradient borderRadius={999} style={styles.tabActive}>
-                  <Text style={[styles.tabText, styles.tabTextActive]}>{label}</Text>
+                  {text}
                 </GradientView>
               ) : (
-                <View style={styles.tabIdle}>
-                  <Text style={styles.tabText}>{label}</Text>
-                </View>
+                <View style={styles.tabIdle}>{text}</View>
               )}
             </Pressable>
           );
@@ -165,6 +189,8 @@ export default function InvoicePreviewScreen() {
           rows={lineItemRows}
           title={estimateTitle}
           shopName={getBusinessProfile(registration).businessName}
+          pieces={isCart ? estimatePieceNames : undefined}
+          item={isCart ? undefined : estimateItem}
         />
       )}
 
@@ -186,8 +212,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.backgroundAlt,
   },
   tab: { flex: 1 },
-  tabActive: { paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
-  tabIdle: { paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+  tabActive: { paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
+  tabIdle: { paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
   tabText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
   tabTextActive: { color: Colors.white },
+  // The small second line: "(No tax)" / "(with tax)".
+  tabNote: { fontSize: 10, fontWeight: '600', color: Colors.textMuted, marginTop: 1 },
+  tabNoteActive: { color: Colors.white, opacity: 0.85 },
 });

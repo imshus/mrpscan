@@ -48,3 +48,73 @@ test('the text and the PDF carry the card\'s rows and Final MRP', () => {
   const html = estimateHtml(b, { title: '22K Gold Chain · TAG-30145', shopName: 'Garg Jewellers' });
   for (const v of ['₹44,438', '₹4,480', '₹3,881', '₹52,799', 'Garg Jewellers']) assert.ok(html.includes(v), v);
 });
+
+// ---- A cart: a card per tag, then the Grand Total (owner, 1 Dec 2026).
+
+const { estimatePieces, cartEstimateText, cartEstimateHtml } = await import(
+  pathToFileURL(path.join(ROOT, 'utils', 'estimateBreakdown.ts')).href
+);
+
+const CART_ROWS = [
+  line('piece-0-gold-base-metal', 40000), line('piece-0-labour-charge', 4000),
+  line('piece-1-gold-base-metal', 30000), line('piece-1-wastage', 2500),
+  line('piece-1-labour-charge', 3000), line('piece-1-stone-diamond-0', 9000),
+];
+const CART_NAMES = [
+  { name: '22K Gold Chain', code: 'TAG-30145' },
+  { name: 'Diamond Ring', code: 'PK-1042' },
+];
+
+test('a cart: every tag keeps its own figures, in the cart\'s order', () => {
+  const pieces = estimatePieces(CART_ROWS, CART_NAMES);
+  assert.equal(pieces.length, 2);
+  assert.deepEqual(pieces.map((p) => p.name), ['22K Gold Chain', 'Diamond Ring']);
+  assert.deepEqual(pieces.map((p) => p.code), ['TAG-30145', 'PK-1042']);
+  assert.equal(pieces[0].breakdown.total, 44000);
+  assert.equal(pieces[1].breakdown.diamond, 9000);
+  assert.equal(pieces[1].breakdown.total, 44500);
+  // The tags' MRPs are the invoice's subtotal: nothing is lost or counted twice.
+  assert.equal(
+    pieces.reduce((sum, p) => sum + p.breakdown.total, 0),
+    estimateBreakdown(CART_ROWS).total,
+  );
+});
+
+test('a tag the cart did not name still gets its own numbered card', () => {
+  const pieces = estimatePieces(CART_ROWS, [CART_NAMES[0]]);
+  assert.equal(pieces[1].name, 'Item 2');
+  assert.equal(pieces[1].code, '');
+});
+
+test('lines of no piece at all leave the cart without cards, not with wrong ones', () => {
+  assert.deepEqual(estimatePieces([line('gold-base-metal', 100)], CART_NAMES), []);
+});
+
+test('the cart\'s text and PDF carry each tag and the Grand Total', () => {
+  const pieces = estimatePieces(CART_ROWS, CART_NAMES);
+  const total = estimateBreakdown(CART_ROWS).total;
+  const text = cartEstimateText(pieces, total, 'Cart · 2 pieces');
+  assert.match(text, /1\. 22K Gold Chain \(TAG-30145\): ₹44,000/);
+  assert.match(text, /2\. Diamond Ring \(PK-1042\): ₹44,500/);
+  assert.match(text, /Grand Total: ₹88,500/);
+  const html = cartEstimateHtml(pieces, total, { title: 'Cart · 2 pieces', shopName: 'Garg Jewellers' });
+  for (const v of ['Item 1', 'Item 2', 'TAG-30145', 'PK-1042', 'Item MRP', '₹44,000', '₹44,500', 'Grand Total', '₹88,500'])
+    assert.ok(html.includes(v), v);
+});
+
+// ---- One scan: the card names the tag too (owner, 1 Dec 2026).
+
+test('a single scan names its tag in the text and the PDF', () => {
+  const b = estimateBreakdown([line('gold-base-metal', 58685), line('labour-charge', 7000), line('wastage', 5609)]);
+  const piece = { name: '22K Gold Necklace', code: 'TAG-10432' };
+  const text = estimateText(b, '22K Gold Necklace · TAG-10432', piece);
+  assert.match(text, /Item Name: 22K Gold Necklace/);
+  assert.match(text, /Item Code: TAG-10432/);
+  assert.match(text, /Final MRP: ₹71,294/);
+  const html = estimateHtml(b, { title: 'x', piece });
+  assert.ok(html.includes('TAG-10432'), 'code in the PDF');
+  // A scan whose tag matched nothing still prints its figures, and no rows
+  // for a name and a code it does not have.
+  assert.ok(!estimateText(b, 'x').includes('Item Name'));
+  assert.ok(!estimateHtml(b, { title: 'x' }).includes('Item Code'));
+});
