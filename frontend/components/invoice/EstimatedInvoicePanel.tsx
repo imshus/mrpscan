@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Platform, Share, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MailComposer from 'expo-mail-composer';
 import * as Print from 'expo-print';
@@ -9,10 +9,13 @@ import { ArrowDownToLine, MessageCircle } from 'lucide-react-native';
 import { InvoiceQuickActions, type InvoiceAction } from '@/components/invoice/InvoiceQuickActions';
 import { MrpBreakdownCard } from '@/components/scanner/MrpBreakdownCard';
 import { PillButton } from '@/components/scanner/ReviewCardKit';
-import { Colors } from '@/constants/theme';
+import { Colors, Radius } from '@/constants/theme';
 import {
+  cartEstimateHtml,
+  cartEstimateText,
   estimateBreakdown,
   estimateHtml,
+  estimatePieces,
   estimateText,
   rupees,
 } from '@/utils/estimateBreakdown';
@@ -24,6 +27,18 @@ interface EstimatedInvoicePanelProps {
   /** What it is of: the piece's name and code, or the cart. */
   title: string;
   shopName?: string;
+  /**
+   * A cart's tags, in its order. Given them, the panel shows a card for each
+   * — its name, its code, its own figures and its own Item MRP — and a Grand
+   * Total under them, as the design has the cart's estimate. A single scan
+   * passes nothing and keeps its one MRP Breakdown card.
+   */
+  pieces?: readonly { name: string; code: string }[];
+  /**
+   * The scanned tag, named above its figures on the one card. A cart passes
+   * `pieces` instead, each card naming its own.
+   */
+  item?: { name: string; code: string };
 }
 
 function safeFileName(text: string): string {
@@ -36,11 +51,30 @@ function safeFileName(text: string): string {
  * and Download. Every one of them carries the same figures as the card: the
  * PDF is that card, and the text is its rows.
  */
-export function EstimatedInvoicePanel({ rows, title, shopName }: EstimatedInvoicePanelProps) {
+export function EstimatedInvoicePanel({
+  rows,
+  title,
+  shopName,
+  pieces,
+  item,
+}: EstimatedInvoicePanelProps) {
   const breakdown = useMemo(() => estimateBreakdown(rows), [rows]);
+  // A cart, piece by piece. Empty for a single scan, and for a cart whose
+  // lines carry no piece of their own — which then reads as one card, the
+  // sums, rather than as nothing at all.
+  const cartPieces = useMemo(
+    () => (pieces && pieces.length > 0 ? estimatePieces(rows, pieces) : []),
+    [rows, pieces],
+  );
+  const isCart = cartPieces.length > 0;
   const [busy, setBusy] = useState<InvoiceAction | null>(null);
-  const text = estimateText(breakdown, title);
-  const html = () => estimateHtml(breakdown, { title, shopName });
+  const text = isCart
+    ? cartEstimateText(cartPieces, breakdown.total, title)
+    : estimateText(breakdown, title, item);
+  const html = () =>
+    isCart
+      ? cartEstimateHtml(cartPieces, breakdown.total, { title, shopName })
+      : estimateHtml(breakdown, { title, shopName, piece: item });
   const fileName = `MRP-Estimate-${safeFileName(title)}.pdf`;
   const ready = breakdown.total > 0;
 
@@ -146,15 +180,45 @@ export function EstimatedInvoicePanel({ rows, title, shopName }: EstimatedInvoic
         <InvoiceQuickActions busy={busy} onPress={onAction} />
       </View>
 
-      <MrpBreakdownCard
-        goldAmount={rupees(breakdown.gold)}
-        diamondAmount={breakdown.diamond > 0 ? rupees(breakdown.diamond) : undefined}
-        colorstoneAmount={breakdown.colorstone > 0 ? rupees(breakdown.colorstone) : undefined}
-        labourAmount={rupees(breakdown.labour)}
-        wastageAmount={breakdown.wastage > 0 ? rupees(breakdown.wastage) : undefined}
-        otherChargesTotal={breakdown.otherCharges > 0 ? rupees(breakdown.otherCharges) : undefined}
-        ultimateMrp={rupees(breakdown.total)}
-      />
+      {isCart ? (
+        <>
+          {cartPieces.map((piece, index) => (
+            <MrpBreakdownCard
+              key={`${index}-${piece.code || piece.name}`}
+              title={`Item ${index + 1}`}
+              itemName={piece.name}
+              itemCode={piece.code}
+              goldAmount={rupees(piece.breakdown.gold)}
+              diamondAmount={piece.breakdown.diamond > 0 ? rupees(piece.breakdown.diamond) : undefined}
+              colorstoneAmount={piece.breakdown.colorstone > 0 ? rupees(piece.breakdown.colorstone) : undefined}
+              labourAmount={rupees(piece.breakdown.labour)}
+              wastageAmount={piece.breakdown.wastage > 0 ? rupees(piece.breakdown.wastage) : undefined}
+              otherChargesTotal={
+                piece.breakdown.otherCharges > 0 ? rupees(piece.breakdown.otherCharges) : undefined
+              }
+              finalLabel="Item MRP"
+              ultimateMrp={rupees(piece.breakdown.total)}
+            />
+          ))}
+          {/* .mb-grand: the cart's total on its own, under the tags. */}
+          <View style={styles.grand}>
+            <Text style={styles.grandLabel}>Grand Total</Text>
+            <Text style={styles.grandValue}>{rupees(breakdown.total)}</Text>
+          </View>
+        </>
+      ) : (
+        <MrpBreakdownCard
+          itemName={item?.name}
+          itemCode={item?.code}
+          goldAmount={rupees(breakdown.gold)}
+          diamondAmount={breakdown.diamond > 0 ? rupees(breakdown.diamond) : undefined}
+          colorstoneAmount={breakdown.colorstone > 0 ? rupees(breakdown.colorstone) : undefined}
+          labourAmount={rupees(breakdown.labour)}
+          wastageAmount={breakdown.wastage > 0 ? rupees(breakdown.wastage) : undefined}
+          otherChargesTotal={breakdown.otherCharges > 0 ? rupees(breakdown.otherCharges) : undefined}
+          ultimateMrp={rupees(breakdown.total)}
+        />
+      )}
 
       <View style={styles.buttons}>
         <PillButton
@@ -180,6 +244,19 @@ export function EstimatedInvoicePanel({ rows, title, shopName }: EstimatedInvoic
 
 const styles = StyleSheet.create({
   actions: { alignItems: 'flex-end', marginBottom: 10 },
+  grand: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderRadius: Radius.tile,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.backgroundAlt,
+    padding: 14,
+  },
+  grandLabel: { fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
+  grandValue: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 14 },
   button: { flex: 1 },
 });

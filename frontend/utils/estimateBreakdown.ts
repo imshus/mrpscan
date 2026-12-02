@@ -36,6 +36,45 @@ export function estimateBreakdown(rows: readonly InvoiceLineItemRow[]): Estimate
   return out;
 }
 
+/** One piece of a cart on the Estimated Invoice: what it is, and its own figures. */
+export interface EstimatePiece {
+  name: string;
+  code: string;
+  breakdown: EstimateBreakdown;
+}
+
+/**
+ * A cart's rows split back into the pieces they were built from, in the
+ * cart's order (utils/cartInvoice prefixes every line with "piece-<n>-").
+ * `pieces` names them, in that same order; a row whose piece is not named
+ * still gets a card, numbered.
+ *
+ * This is how the cart's estimate shows a card per tag — its name, its code,
+ * its own rows and its own Item MRP — rather than one card of sums, which
+ * told the shop nothing about which tag cost what.
+ */
+export function estimatePieces(
+  rows: readonly InvoiceLineItemRow[],
+  pieces: readonly { name: string; code: string }[],
+): EstimatePiece[] {
+  const byPiece = new Map<number, InvoiceLineItemRow[]>();
+  for (const row of rows) {
+    const match = /^piece-(\d+)-/.exec(row.key);
+    if (!match) continue;
+    const index = Number(match[1]);
+    const held = byPiece.get(index);
+    if (held) held.push(row);
+    else byPiece.set(index, [row]);
+  }
+  return [...byPiece.keys()]
+    .sort((a, b) => a - b)
+    .map((index) => ({
+      name: pieces[index]?.name?.trim() || `Item ${index + 1}`,
+      code: pieces[index]?.code?.trim() || '',
+      breakdown: estimateBreakdown(byPiece.get(index) ?? []),
+    }));
+}
+
 /** "₹44,438", Indian grouping, whole rupees. */
 export function rupees(amount: number): string {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`;
@@ -53,11 +92,32 @@ export function estimateRows(b: EstimateBreakdown): { label: string; value: stri
 }
 
 /** The breakdown as plain text, for WhatsApp and email. */
-export function estimateText(b: EstimateBreakdown, title: string): string {
+export function estimateText(
+  b: EstimateBreakdown,
+  title: string,
+  piece?: { name: string; code: string },
+): string {
   return [
     `MRP Breakdown — ${title}`,
+    ...(piece ? [`Item Name: ${piece.name || '—'}`, `Item Code: ${piece.code || '—'}`] : []),
     ...estimateRows(b).map((row) => `${row.label}: ${row.value}`),
     `Final MRP: ${rupees(b.total)}`,
+  ].join('\n');
+}
+
+/** A cart's estimate as plain text: every tag with its MRP, then the total. */
+export function cartEstimateText(
+  pieces: readonly EstimatePiece[],
+  total: number,
+  title: string,
+): string {
+  return [
+    `Estimated Invoice — ${title}`,
+    ...pieces.map(
+      (piece, index) =>
+        `${index + 1}. ${piece.name}${piece.code ? ` (${piece.code})` : ''}: ${rupees(piece.breakdown.total)}`,
+    ),
+    `Grand Total: ${rupees(total)}`,
   ].join('\n');
 }
 
@@ -65,25 +125,71 @@ function esc(text: string): string {
   return text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 }
 
-/** A one-page PDF of the same card: the shop, the piece, the rows, the Final MRP. */
-export function estimateHtml(b: EstimateBreakdown, opts: { title: string; shopName?: string; date?: Date }): string {
-  const date = (opts.date ?? new Date()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+interface EstimateHtmlOptions {
+  title: string;
+  shopName?: string;
+  date?: Date;
+  /** The piece named above the figures, as the card names it. */
+  piece?: { name: string; code: string };
+}
+
+/** One card: its heading, the piece it names (if any), its rows, its total. */
+function cardHtml(
+  heading: string,
+  b: EstimateBreakdown,
+  finalLabel: string,
+  piece?: { name: string; code: string },
+): string {
+  const identity = piece
+    ? `<tr><td>Item Name</td><td class="v">${esc(piece.name)}</td></tr>` +
+      `<tr class="id-last"><td>Item Code</td><td class="v">${esc(piece.code || '—')}</td></tr>`
+    : '';
   const rows = estimateRows(b)
     .map((row) => `<tr><td>${esc(row.label)}</td><td class="v">${esc(row.value)}</td></tr>`)
     .join('');
+  return `<div class="card"><h2>${esc(heading)}</h2><table>${identity}${rows}
+      <tr class="total"><td>${esc(finalLabel)}</td><td class="v">${esc(rupees(b.total))}</td></tr></table></div>`;
+}
+
+/** The page every estimate PDF is: the shop, what it is of, the cards. */
+function pageHtml(opts: EstimateHtmlOptions, cards: string): string {
+  const date = (opts.date ?? new Date()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     body{font-family:-apple-system,Roboto,Arial,sans-serif;color:#1f1a14;margin:48px}
     h1{font-size:22px;margin:0 0 4px} .sub{color:#7a6f63;font-size:13px;margin-bottom:28px}
-    .card{border:1px solid #eadfcc;border-radius:16px;padding:22px 24px;max-width:460px}
+    .card{border:1px solid #eadfcc;border-radius:16px;padding:22px 24px;max-width:460px;break-inside:avoid}
+    .card+.card{margin-top:14px} .card.grand{background:#faf5ec}
     .card h2{font-size:17px;margin:0 0 14px} table{width:100%;border-collapse:collapse;font-size:15px}
     td{padding:7px 0;color:#6b5f52} td.v{text-align:right;color:#1f1a14;font-weight:700}
+    tr.id-last td{border-bottom:1px solid #eadfcc;padding-bottom:11px}
+    tr.id-last+tr td{padding-top:11px}
     tr.total td{padding-top:16px;font-size:16px} tr.total td.v{font-size:24px;font-weight:800}
     .note{color:#7a6f63;font-size:12px;margin-top:18px}
   </style></head><body>
     <h1>Estimated Invoice</h1>
     <div class="sub">${esc(opts.shopName ? `${opts.shopName} · ` : '')}${esc(opts.title)} · ${esc(date)}</div>
-    <div class="card"><h2>MRP Breakdown</h2><table>${rows}
-      <tr class="total"><td>Final MRP</td><td class="v">${esc(rupees(b.total))}</td></tr></table></div>
+    ${cards}
     <div class="note">An estimate, not a tax invoice.</div>
   </body></html>`;
+}
+
+/** A one-page PDF of the same card: the shop, the piece, the rows, the Final MRP. */
+export function estimateHtml(b: EstimateBreakdown, opts: EstimateHtmlOptions): string {
+  return pageHtml(opts, cardHtml('MRP Breakdown', b, 'Final MRP', opts.piece));
+}
+
+/** The cart's PDF: the card the screen shows for each tag, then the Grand Total. */
+export function cartEstimateHtml(
+  pieces: readonly EstimatePiece[],
+  total: number,
+  opts: EstimateHtmlOptions,
+): string {
+  const cards = pieces
+    .map((piece, index) =>
+      cardHtml(`Item ${index + 1}`, piece.breakdown, 'Item MRP', { name: piece.name, code: piece.code }),
+    )
+    .join('');
+  const grand = `<div class="card grand"><table><tr class="total"><td>Grand Total</td>
+      <td class="v">${esc(rupees(total))}</td></tr></table></div>`;
+  return pageHtml(opts, cards + grand);
 }
