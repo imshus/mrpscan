@@ -32,6 +32,11 @@ export type ApiEmployeePermissions = {
   scanEditPurityPercent?: boolean;
   scanRateRtgs?: boolean;
   scanRateCash?: boolean;
+  historyTag?: boolean;
+  historyCart?: boolean;
+  historyWishlist?: boolean;
+  historyEstimate?: boolean;
+  historyAllEmployees?: boolean;
 } & Partial<Record<MatrixKey, boolean>>;
 
 const MATRIX_KEYS = Object.keys(DEFAULT_MATRIX_VALUES) as MatrixKey[];
@@ -144,6 +149,11 @@ export function mapDraftPermissionsToApi(permissions: EmployeePermissions): ApiE
     scanEditPurityPercent: permissions.scan_edit_purity_percent,
     scanRateRtgs: permissions.scan_rate_rtgs,
     scanRateCash: permissions.scan_rate_cash,
+    historyTag: permissions.history_tag,
+    historyCart: permissions.history_cart,
+    historyWishlist: permissions.history_wishlist,
+    historyEstimate: permissions.history_estimate,
+    historyAllEmployees: permissions.history_all_employees,
   };
 }
 
@@ -182,6 +192,17 @@ export function mapApiPermissionsToEmployee(apiPermissions: Partial<ApiEmployeeP
     apiPermissions.scanRateRtgs ?? DEFAULT_EMPLOYEE_PERMISSIONS.scan_rate_rtgs;
   permissions.scan_rate_cash =
     apiPermissions.scanRateCash ?? DEFAULT_EMPLOYEE_PERMISSIONS.scan_rate_cash;
+  // A record written before History had its own section carries none of
+  // these keys: such an employee keeps the four lists, their own work only,
+  // which is what they could see before.
+  permissions.history_tag = apiPermissions.historyTag ?? DEFAULT_EMPLOYEE_PERMISSIONS.history_tag;
+  permissions.history_cart = apiPermissions.historyCart ?? DEFAULT_EMPLOYEE_PERMISSIONS.history_cart;
+  permissions.history_wishlist =
+    apiPermissions.historyWishlist ?? DEFAULT_EMPLOYEE_PERMISSIONS.history_wishlist;
+  permissions.history_estimate =
+    apiPermissions.historyEstimate ?? DEFAULT_EMPLOYEE_PERMISSIONS.history_estimate;
+  permissions.history_all_employees =
+    apiPermissions.historyAllEmployees ?? DEFAULT_EMPLOYEE_PERMISSIONS.history_all_employees;
 
   return permissions;
 }
@@ -536,5 +557,91 @@ export async function deleteEmployeeApi(id: string): Promise<{ success: boolean;
       success: false,
       error: error instanceof ApiError ? error.message : 'Failed to delete employee.',
     };
+  }
+}
+
+/** One scan on the employee's Credits Used log. */
+export interface EmployeeCreditEntry {
+  scanId: string;
+  /** Empty once the scan has aged out of history; its figures still show. */
+  itemName: string;
+  tagCode: string;
+  /** Rupees that scan took off the wallet; 0 when no token usage came back. */
+  charge: number;
+  at: string | null;
+}
+
+export interface EmployeeCredits {
+  totalScans: number;
+  totalCharge: number;
+  monthScans: number;
+  monthCharge: number;
+  lastUsedAt: string | null;
+  entries: EmployeeCreditEntry[];
+  /** How many scans the log lists; older ones are counted, not listed. */
+  entryLimit: number;
+}
+
+const EMPTY_CREDITS: EmployeeCredits = {
+  totalScans: 0,
+  totalCharge: 0,
+  monthScans: 0,
+  monthCharge: 0,
+  lastUsedAt: null,
+  entries: [],
+  entryLimit: 0,
+};
+
+function readCredits(raw: unknown): EmployeeCredits {
+  if (!raw || typeof raw !== 'object') return EMPTY_CREDITS;
+  const source = raw as Record<string, unknown>;
+  const num = (key: string) => {
+    const value = Number(source[key]);
+    return Number.isFinite(value) && value >= 0 ? value : 0;
+  };
+  const entries = Array.isArray(source.entries)
+    ? source.entries.flatMap((item): EmployeeCreditEntry[] => {
+        if (!item || typeof item !== 'object') return [];
+        const entry = item as Record<string, unknown>;
+        const scanId = typeof entry.scanId === 'string' ? entry.scanId : '';
+        if (!scanId) return [];
+        const charge = Number(entry.charge);
+        return [{
+          scanId,
+          itemName: typeof entry.itemName === 'string' ? entry.itemName : '',
+          tagCode: typeof entry.tagCode === 'string' ? entry.tagCode : '',
+          charge: Number.isFinite(charge) && charge > 0 ? charge : 0,
+          at: typeof entry.at === 'string' && entry.at ? entry.at : null,
+        }];
+      })
+    : [];
+  return {
+    totalScans: num('totalScans'),
+    totalCharge: num('totalCharge'),
+    monthScans: num('monthScans'),
+    monthCharge: num('monthCharge'),
+    lastUsedAt: typeof source.lastUsedAt === 'string' && source.lastUsedAt ? source.lastUsedAt : null,
+    entries,
+    entryLimit: num('entryLimit'),
+  };
+}
+
+/** What this employee's scanning has used. The owner's screens only. */
+export async function fetchEmployeeCredits(
+  id: string,
+): Promise<{ success: true; credits: EmployeeCredits } | EmployeeApiFailure> {
+  const fallback = 'Could not load credit usage.';
+  try {
+    const response = await apiRequest<ApiEnvelope<Record<string, unknown>>>(
+      `/employees/${encodeURIComponent(id)}/credits`,
+      { method: 'GET' },
+    );
+    const unwrapped = unwrapEnvelope(response);
+    if (!isSuccessfulResponse(response, unwrapped)) {
+      return envelopeFailure(response, unwrapped, fallback);
+    }
+    return { success: true, credits: readCredits(unwrapped) };
+  } catch (error) {
+    return toFailure(error, fallback);
   }
 }

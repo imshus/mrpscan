@@ -96,6 +96,9 @@ export default function EmployeePermissionsScreen() {
   const [rateOptionError, setRateOptionError] = useState<string | null>(null);
 
   const toggle = (key: EmployeePermissionKey) => togglePermission(key);
+  /** A permission set outright rather than flipped: the history scope radio. */
+  const setPermission = (key: EmployeePermissionKey, value: boolean) =>
+    setPermissions({ ...permissions, [key]: value });
   // One group open at a time keeps the whole set in view.
   const toggleGroup = (name: string) => setOpenGroup((current) => (current === name ? null : name));
 
@@ -348,6 +351,60 @@ export default function EmployeePermissionsScreen() {
             })}
           </View>
           {rateOptionError ? <Text style={styles.errorText}>{rateOptionError}</Text> : null}
+        </PermissionGroup>
+
+        <PermissionGroup
+          title="HISTORY — WHAT THE EMPLOYEE CAN SEE IN THEIR APP"
+          open={openGroup === 'history'}
+          onToggle={() => toggleGroup('history')}
+        >
+          <MatrixCheckboxRow
+            label="A. Tag History"
+            checked={permissions.history_tag}
+            onToggle={() => toggle('history_tag')}
+          />
+          <MatrixCheckboxRow
+            label="B. Cart History"
+            checked={permissions.history_cart}
+            onToggle={() => toggle('history_cart')}
+          />
+          <MatrixCheckboxRow
+            label="C. Wishlist History"
+            checked={permissions.history_wishlist}
+            onToggle={() => toggle('history_wishlist')}
+          />
+          <MatrixCheckboxRow
+            label="D. Estimated Invoice History"
+            checked={permissions.history_estimate}
+            onToggle={() => toggle('history_estimate')}
+            showDivider={false}
+          />
+
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionHeaderText}>WHOSE HISTORY CAN THEY SEE?</Text>
+          </View>
+          <View style={styles.radioGroup}>
+            {[
+              { value: false, label: 'Own history only' },
+              { value: true, label: "All employees' history" },
+            ].map((option, index) => {
+              const selected = permissions.history_all_employees === option.value;
+              return (
+                <TouchableOpacity
+                  key={String(option.value)}
+                  activeOpacity={0.8}
+                  onPress={() => setPermission('history_all_employees', option.value)}
+                  style={styles.radioRow}
+                >
+                  <Text style={styles.radioLabel}>{option.label}</Text>
+                  <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
+                    {selected ? <View style={styles.radioInner} /> : null}
+                  </View>
+                  {index === 0 ? <View style={styles.radioDivider} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </PermissionGroup>
 
         <TouchableOpacity
