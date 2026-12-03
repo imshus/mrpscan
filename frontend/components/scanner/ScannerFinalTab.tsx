@@ -45,6 +45,12 @@ interface ScannerFinalTabProps {
   editable?: boolean;
   /** The Tax and Discount rows, which the review screen puts under Other Charges. */
   taxAndDiscount?: ReactNode;
+  /**
+   * Whole rupees typed into that Discount row. The breakdown below lists it
+   * under the charges and the Final MRP is net of it, so the card quotes
+   * what the customer pays (owner, 3 Dec 2026).
+   */
+  discount?: number;
   canEditPurityPercent?: boolean;
   onFieldChange?: (field: keyof ScanItemData, value: ScanItemData[keyof ScanItemData]) => void;
   onStoneEntryChange?: (
@@ -88,6 +94,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
   fieldConfidence,
   editable = false,
   taxAndDiscount,
+  discount = 0,
   canEditPurityPercent = true,
   onFieldChange,
   onStoneEntryChange,
@@ -107,6 +114,11 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
   // showing 14K after the tag's karat had arrived, while the price (which
   // reads the store) was already using the scanned one.
   const selectedKarat = resolveScannedKarat(scanData.karat, scanData.tunch) || '14K';
+
+  // A discount cannot take the price below nothing, and the breakdown only
+  // carries one when there is one to carry.
+  const grossMrp = Number(pricing.ultimateMrp) || 0;
+  const appliedDiscount = Math.min(Math.max(0, Math.round(discount)), grossMrp);
 
   // Intentionally left without combined blocks; render by type for clubbing.
 
@@ -451,7 +463,14 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
           otherChargesTotal={
             pricing.otherChargesAmount > 0 ? pricing.otherChargesDisplay : undefined
           }
-          ultimateMrp={pricing.ultimateMrpDisplay}
+          discountAmount={
+            appliedDiscount > 0 ? `− ${formatIndianCurrency(appliedDiscount)}` : undefined
+          }
+          ultimateMrp={
+            appliedDiscount > 0
+              ? formatIndianCurrency(grossMrp - appliedDiscount)
+              : pricing.ultimateMrpDisplay
+          }
         />
       ) : null}
 

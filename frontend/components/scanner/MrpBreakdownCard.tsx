@@ -16,6 +16,8 @@ interface MrpBreakdownCardProps {
   /** Present when the piece carries wastage; it is part of the Final MRP. */
   wastageAmount?: string;
   otherChargesTotal?: string;
+  /** What the shop took off, already out of the Final MRP below it. */
+  discountAmount?: string;
   /** 'Final MRP' on its own; 'Item MRP' on one piece of a cart. */
   finalLabel?: string;
   ultimateMrp: string;
@@ -31,6 +33,7 @@ export function MrpBreakdownCard({
   labourAmount,
   wastageAmount,
   otherChargesTotal,
+  discountAmount,
   finalLabel = 'Final MRP',
   ultimateMrp,
 }: MrpBreakdownCardProps) {
@@ -51,6 +54,7 @@ export function MrpBreakdownCard({
       <FinRow label="Labour Amount" value={labourAmount} />
       {wastageAmount ? <FinRow label="Wastage Amount" value={wastageAmount} /> : null}
       {otherChargesTotal ? <FinRow label="Other Charges Total" value={otherChargesTotal} /> : null}
+      {discountAmount ? <FinRow label="Discount" value={discountAmount} /> : null}
       <FinRow label={finalLabel} value={ultimateMrp} amount />
     </MetalTile>
   );

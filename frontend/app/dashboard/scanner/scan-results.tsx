@@ -49,8 +49,9 @@ export default function ScanResultsScreen() {
   // own tax out line by line (owner, 1 Dec 2026).
   const gstRate = useInvoiceStore((s) => s.gstRate);
   const [taxOn, setTaxOn] = useState(false);
-  const [typedTax, setTypedTax] = useState<number | null>(null);
+  const [typedPercent, setTypedPercent] = useState<number | null>(null);
   const [discount, setDiscount] = useState(0);
+  const taxPercent = typedPercent ?? gstRate;
 
   const [addingToWishlist, setAddingToWishlist] = useState(false);
   const [hasAdded, setHasAdded] = useState(false);
@@ -93,12 +94,11 @@ export default function ScanResultsScreen() {
     : livePricing;
 
   // The priced MRP, and the one the card shows over it: less the discount,
-  // plus the tax once it is switched on. The tax box starts at the GST rate
-  // applied to the MRP and stays there until the shop types its own; the
+  // plus the tax once it is switched on. The rate box starts at the GST rate
+  // the invoice is set to and stays there until the shop types its own; the
   // discount cannot take the price below nothing.
   const baseMrp = Number(activePricing.ultimateMrp) || 0;
-  const suggestedTax = Math.round((baseMrp * gstRate) / 100);
-  const taxAmount = typedTax ?? suggestedTax;
+  const taxAmount = Math.round((baseMrp * taxPercent) / 100);
   const appliedDiscount = Math.min(discount, baseMrp);
   const shownMrp = baseMrp - appliedDiscount + (taxOn ? taxAmount : 0);
   const mrpDisplay =
@@ -111,6 +111,12 @@ export default function ScanResultsScreen() {
   // price goes with its own other charges: the invoice used to bill the
   // current scan's beside the item's prices.
   const setPreviewPricing = useScannerStore((state) => state.setPreviewPricing);
+  // The discount rides along: the Estimated Invoice lists it under the
+  // charges and nets the Final MRP of it.
+  const setPreviewDiscount = useScannerStore((state) => state.setPreviewDiscount);
+  useEffect(() => {
+    setPreviewDiscount(appliedDiscount);
+  }, [appliedDiscount, setPreviewDiscount]);
   const snapshotChargeItems = isFromWishlist ? activeScanData.otherChargesItems : undefined;
   const snapshotChargeRemarks = isFromWishlist ? activeScanData.otherChargesRemarks : undefined;
   useEffect(() => {
@@ -249,13 +255,14 @@ export default function ScanResultsScreen() {
                 pricing={activePricing}
                 editable={false}
                 gstNote={demoResult?.gstNote ?? 'MRP = Gold + Stones + Labour + Wastage + Other Charges'}
+                discount={appliedDiscount}
                 taxAndDiscount={
                   <TaxDiscountSection
-                    taxPercent={gstRate}
+                    taxPercent={taxPercent}
+                    onTaxPercentChange={setTypedPercent}
                     taxOn={taxOn}
                     onTaxOnChange={setTaxOn}
                     taxAmount={taxAmount}
-                    onTaxAmountChange={setTypedTax}
                     discount={discount}
                     onDiscountChange={setDiscount}
                   />

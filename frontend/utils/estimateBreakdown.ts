@@ -14,13 +14,16 @@ export interface EstimateBreakdown {
   labour: number;
   wastage: number;
   otherCharges: number;
-  /** Final MRP: every line, so it is the invoice's subtotal. */
+  /** What the shop took off for this customer; already out of the total. */
+  discount: number;
+  /** Final MRP: every line, less the discount. */
   total: number;
 }
 
 export function estimateBreakdown(rows: readonly InvoiceLineItemRow[]): EstimateBreakdown {
   const out: EstimateBreakdown = {
-    gold: 0, diamond: 0, colorstone: 0, labour: 0, wastage: 0, otherCharges: 0, total: 0,
+    gold: 0, diamond: 0, colorstone: 0, labour: 0, wastage: 0, otherCharges: 0,
+    discount: 0, total: 0,
   };
   for (const row of rows) {
     const amount = Number(row.amount) || 0;
@@ -34,6 +37,21 @@ export function estimateBreakdown(rows: readonly InvoiceLineItemRow[]): Estimate
     out.total += amount;
   }
   return out;
+}
+
+/**
+ * The same breakdown with the discount the shop gave this customer taken
+ * off: a Discount line of its own, and a Final MRP that is the price they
+ * actually pay (owner, 3 Dec 2026).
+ *
+ * A discount larger than the piece is worth takes it to nothing rather than
+ * below it, and discounting twice is not possible: the discount replaces
+ * whatever was there, it does not stack.
+ */
+export function withDiscount(b: EstimateBreakdown, discount: number): EstimateBreakdown {
+  const gross = b.total + b.discount;
+  const applied = Math.min(Math.max(0, Math.round(Number(discount) || 0)), gross);
+  return { ...b, discount: applied, total: gross - applied };
 }
 
 /** One piece of a cart on the Estimated Invoice: what it is, and its own figures. */
@@ -88,6 +106,7 @@ export function estimateRows(b: EstimateBreakdown): { label: string; value: stri
   rows.push({ label: 'Labour Amount', value: rupees(b.labour) });
   if (b.wastage > 0) rows.push({ label: 'Wastage Amount', value: rupees(b.wastage) });
   if (b.otherCharges > 0) rows.push({ label: 'Other Charges Total', value: rupees(b.otherCharges) });
+  if (b.discount > 0) rows.push({ label: 'Discount', value: `− ${rupees(b.discount)}` });
   return rows;
 }
 

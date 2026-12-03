@@ -18,6 +18,7 @@ import {
   estimatePieces,
   estimateText,
   rupees,
+  withDiscount,
 } from '@/utils/estimateBreakdown';
 import type { InvoiceLineItemRow } from '@/utils/moneyMath';
 
@@ -39,6 +40,13 @@ interface EstimatedInvoicePanelProps {
    * `pieces` instead, each card naming its own.
    */
   item?: { name: string; code: string };
+  /**
+   * Whole rupees the shop took off for this customer on the scan review.
+   * The card shows it as its own line under the charges and the Final MRP
+   * is net of it, so the estimate quotes what they actually pay (owner,
+   * 3 Dec 2026). A cart passes nothing: its discount is the invoice's.
+   */
+  discount?: number;
 }
 
 function safeFileName(text: string): string {
@@ -57,8 +65,12 @@ export function EstimatedInvoicePanel({
   shopName,
   pieces,
   item,
+  discount = 0,
 }: EstimatedInvoicePanelProps) {
-  const breakdown = useMemo(() => estimateBreakdown(rows), [rows]);
+  const breakdown = useMemo(
+    () => withDiscount(estimateBreakdown(rows), discount),
+    [rows, discount],
+  );
   // A cart, piece by piece. Empty for a single scan, and for a cart whose
   // lines carry no piece of their own — which then reads as one card, the
   // sums, rather than as nothing at all.
@@ -76,7 +88,9 @@ export function EstimatedInvoicePanel({
       ? cartEstimateHtml(cartPieces, breakdown.total, { title, shopName })
       : estimateHtml(breakdown, { title, shopName, piece: item });
   const fileName = `MRP-Estimate-${safeFileName(title)}.pdf`;
-  const ready = breakdown.total > 0;
+  // Priced, not "priced at something": a discount down to nothing is still
+  // an estimate the shop can send.
+  const ready = breakdown.total + breakdown.discount > 0;
 
   const guard = (): boolean => {
     if (ready) return true;
@@ -216,6 +230,7 @@ export function EstimatedInvoicePanel({
           labourAmount={rupees(breakdown.labour)}
           wastageAmount={breakdown.wastage > 0 ? rupees(breakdown.wastage) : undefined}
           otherChargesTotal={breakdown.otherCharges > 0 ? rupees(breakdown.otherCharges) : undefined}
+          discountAmount={breakdown.discount > 0 ? `− ${rupees(breakdown.discount)}` : undefined}
           ultimateMrp={rupees(breakdown.total)}
         />
       )}

@@ -58,6 +58,13 @@ interface ScannerState {
     pricing: FinalTabPricingResult | null,
     otherCharges?: PreviewOtherCharges | null,
   ) => void;
+  /**
+   * Whole rupees the shop took off on the scan review, so the Estimated
+   * Invoice shows the discount as its own line and quotes the price the
+   * customer actually pays (owner, 3 Dec 2026).
+   */
+  previewDiscount: number;
+  setPreviewDiscount: (discount: number) => void;
   bumpMrpRefresh: () => void;
   setSelectedType: (type: JewelleryType) => void;
   setScanMode: (mode: ScanMode) => void;
@@ -110,6 +117,7 @@ const initialSessionState = {
   } as ScanLoadingState,
   previewPricing: null as FinalTabPricingResult | null,
   previewOtherCharges: null as PreviewOtherCharges | null,
+  previewDiscount: 0,
   analysisPending: false,
   fieldConfidence: {} as Record<string, number>,
 };
@@ -202,6 +210,8 @@ export const useScannerStore = create<ScannerState>((set) => ({
   mrpRefreshToken: 0,
   setPreviewPricing: (pricing, otherCharges = null) =>
     set({ previewPricing: pricing, previewOtherCharges: otherCharges }),
+  setPreviewDiscount: (discount) =>
+    set({ previewDiscount: Math.max(0, Math.round(Number(discount) || 0)) }),
   bumpMrpRefresh: () => set((state) => ({ mrpRefreshToken: Date.now() })),
 }));
 
