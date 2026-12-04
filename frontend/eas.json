@@ -11,6 +11,16 @@
         "simulator": true
       }
     },
+    "simulator": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://appapi.mrpscan.com",
+        "EXPO_PUBLIC_USE_RN_FETCH": "1"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "android": {
