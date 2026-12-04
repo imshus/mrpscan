@@ -359,38 +359,42 @@ test('Android: the server refusal reaches the screen exactly as the server wrote
   });
 });
 
-test('iPhone: the same refusals arrive as the account’s position, status and body intact', async () => {
-  const expected = {
-    NO_CREDITS_AVAILABLE: NO_CREDITS_LINE,
-    TRIAL_EXPIRED: TRIAL_ENDED_LINE,
-    LICENSE_REQUIRED_FOR_CREDITS: TRIAL_ENDED_LINE,
-    INSUFFICIENT_CREDITS: LOW_CREDITS_LINE,
-  };
+test('iPhone: the same refusals reach the screen word for word, as on Android', async () => {
+  // They used to be cut back here, from when the iPhone sold nothing. Buying
+  // now happens in the app through Apple In-App Purchase, so "Please add
+  // credits" names something the shop can do (owner, 4 Dec 2026).
   for (const [code, message] of Object.entries(SERVER)) {
     const body = { success: false, error: code, message };
     const error = await refusal('ios', 402, body);
     assert.ok(error instanceof ApiError);
-    assert.equal(error.message, expected[code], code);
+    assert.equal(error.message, message, code);
     // processing.tsx still tells a credits refusal by its status.
     assert.equal(error.status, 402);
     assert.deepEqual(error.body, body);
   }
-  // Not about buying: untouched on iPhone as well.
   const other = await refusal('ios', 400, { success: false, error: 'BAD', message: 'That MPIN is not correct.' });
   assert.equal(other.message, 'That MPIN is not correct.');
 
   onPlatform('ios', () => {
-    for (const code of ['NO_CREDITS_AVAILABLE', 'PERMANENT_LICENSE_REQUIRED', 'LICENSE_REQUIRED', 'SCANNER_LICENSE_REQUIRED']) {
-      assertNoBuying(friendlyServerMessage(new Error(code), 'x'), code);
-    }
-    // Codes that never spoke of buying keep their Android sentence.
+    assert.equal(
+      friendlyServerMessage(new Error('NO_CREDITS_AVAILABLE'), 'x'),
+      'Your credits are too low for a scan. Please recharge to continue scanning.',
+    );
+    assert.equal(
+      friendlyServerMessage(new Error('PERMANENT_LICENSE_REQUIRED'), 'x'),
+      'This needs lifetime access. Buy the licence to continue.',
+    );
     assert.equal(friendlyServerMessage(new Error('TRIAL_ALREADY_EXPIRED'), 'x'), 'This shop has already used its free trial.');
   });
 });
 
-test('FAQ: iPhone leaves out the questions about prices and paying; Android shows them all', async () => {
+test('FAQ: both platforms get every question; iPhone reads the App Store answer', async () => {
   const { fetchFaqs } = await import('@/utils/faqApi');
-  const item = (en, answer) => ({ q: { en, hi: en }, a: { en: answer, hi: answer } });
+  const item = (en, answer, apple) => ({
+    q: { en, hi: en },
+    a: { en: answer, hi: answer },
+    ...(apple ? { aApple: { en: apple, hi: apple } } : {}),
+  });
   const body = {
     success: true,
     data: {
@@ -398,7 +402,11 @@ test('FAQ: iPhone leaves out the questions about prices and paying; Android show
         {
           section: { en: 'Pricing & Payment', hi: 'कीमत' },
           items: [
-            item('How much does MRPscan cost?', '₹15,000 + GST, paid one time for each GST.'),
+            item(
+              'How much does MRPscan cost?',
+              '₹15,000 + GST, paid one time for each GST.',
+              '₹17,500, a one-time purchase through the App Store.',
+            ),
             item('How do I recharge my credits?', 'Settings → Credits & Subscription → Purchase Now.'),
             item('Which payment methods can I use?', 'Razorpay supports UPI, cards and net banking.'),
           ],
@@ -418,10 +426,26 @@ test('FAQ: iPhone leaves out the questions about prices and paying; Android show
     new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   try {
     const ios = await onPlatformAsync('ios', () => quietly(() => fetchFaqs()));
-    assert.deepEqual(ios.map((section) => section.section.en), ['Gold'], 'a section left with nothing is dropped');
-    assert.equal(ios[0].items.length, 2, 'the gold answers all stay');
+    assert.deepEqual(
+      ios.map((section) => section.section.en),
+      ['Pricing & Payment', 'Gold'],
+      'nothing is hidden on iPhone any more',
+    );
+    assert.deepEqual(ios.map((section) => section.items.length), [3, 2]);
+    assert.equal(
+      ios[0].items[0].a.en,
+      '₹17,500, a one-time purchase through the App Store.',
+      'the App Store price replaces the Android one',
+    );
+    assert.equal(
+      ios[0].items[1].a.en,
+      'Settings → Credits & Subscription → Purchase Now.',
+      'an answer with no aApple reads the same on both',
+    );
+
     const android = await onPlatformAsync('android', () => quietly(() => fetchFaqs()));
     assert.deepEqual(android.map((section) => section.items.length), [3, 2]);
+    assert.equal(android[0].items[0].a.en, '₹15,000 + GST, paid one time for each GST.');
   } finally {
     globalThis.fetch = realFetch;
   }

@@ -2,7 +2,6 @@ import { Platform } from 'react-native';
 
 import { API_BASE_URL, getApiUrl } from '@/constants/api';
 import { useAuthStore } from '@/store/authStore';
-import { canPurchaseInApp, storeSafeServerMessage } from '@/utils/platformCommerce';
 import { PRICING_RULES, PRICING_RULES_HEADER } from '@/utils/pricingRules';
 import {
   currentScopeGeneration,
@@ -438,15 +437,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     ) {
       throw new ApiError(SERVER_UNAVAILABLE_MESSAGE, response.status, errorBody);
     }
-    // iPhone sells nothing (utils/platformCommerce.ts), so a refusal that
-    // says "Please add credits" or "Purchase application" is said there as
-    // the account's position only. Android shows the server's words as ever.
-    if (!canPurchaseInApp()) {
-      const code = typeof errorBody === 'object' && errorBody !== null
-        ? (errorBody as { error?: unknown }).error
-        : undefined;
-      throw new ApiError(storeSafeServerMessage(code, message), response.status, errorBody);
-    }
+    // The server's own words, on both platforms. They used to be cut back on
+    // iPhone, from when nothing was sold there; buying now happens in the app
+    // through Apple In-App Purchase, so "Please add credits" names something
+    // the shop can actually do there (owner, 4 Dec 2026). Anything pointing
+    // outside the app would still have to be kept out.
     throw new ApiError(message, response.status, errorBody);
   }
 

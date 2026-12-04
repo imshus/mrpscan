@@ -1,6 +1,6 @@
 import { apiRequest } from '@/utils/apiClient';
 import { unwrapApiData } from '@/utils/apiResponse';
-import { canPurchaseInApp, faqAboutBuying } from '@/utils/platformCommerce';
+import { canPurchaseInApp } from '@/utils/platformCommerce';
 
 export type FaqLanguage = 'en' | 'hi';
 
@@ -46,16 +46,11 @@ export async function fetchFaqs(): Promise<FaqSection[]> {
       if (!isText(row.section) || !Array.isArray(row.items)) return null;
       const items = row.items
         .filter((item): item is FaqItem => isText(item?.q) && isText(item?.a))
-        // On iPhone an item with an `aApple` answer is shown with that answer,
-        // written for the App Store; everything else about prices or paying is
-        // left out (utils/platformCommerce.ts).
-        .map((item) => (canPurchaseInApp() || !isText(item.aApple) ? item : { ...item, a: item.aApple }))
-        .filter(
-          (item) =>
-            canPurchaseInApp()
-            || isText(item.aApple)
-            || !faqAboutBuying(item.q.en, item.a.en, item.q.hi, item.a.hi),
-        );
+        // Both platforms get every question. On iPhone an item with an
+        // `aApple` answer is shown with that answer, which carries the App
+        // Store's own price and packs — the one difference between the two
+        // (owner, 4 Dec 2026). The rest read the same.
+        .map((item) => (canPurchaseInApp() || !isText(item.aApple) ? item : { ...item, a: item.aApple }));
       if (!items.length) return null;
       return { section: row.section, items };
     })

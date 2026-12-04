@@ -9,16 +9,17 @@ import { MessagePopup } from '@/components/settings/MessagePopup';
 import { useAuthStore } from '@/store/authStore';
 import { useScannerStore } from '@/store/scannerStore';
 import { ApiError } from '@/utils/apiClient';
-import { canPurchaseInApp, scanBlockedNotice, TRIAL_ENDED_LINE } from '@/utils/platformCommerce';
+import { creditRechargeRoute, licencePurchaseRoute } from '@/utils/platformCommerce';
 import { fetchSubscriptionOverview, MIN_SCAN_BALANCE, startFreeTrial } from '@/utils/subscriptionApi';
 import type { SubscriptionOverview } from '@/types/subscription';
 
-const PURCHASE_ROUTE = '/dashboard/purchase-license' as Href;
-/** The same screen, opened on its Recharge Credits card. */
-const RECHARGE_ROUTE = {
-  pathname: '/dashboard/purchase-license',
-  params: { recharge: '1' },
-} as unknown as Href;
+/**
+ * Where buying happens: Razorpay's screen on Android, Credits & Licence
+ * (Apple In-App Purchase) on iPhone (utils/platformCommerce.ts).
+ */
+const PURCHASE_ROUTE = licencePurchaseRoute() as Href;
+/** The same, opened where credits are topped up. */
+const RECHARGE_ROUTE = creditRechargeRoute() as unknown as Href;
 
 export default function ScannerScreen() {
   const router = useRouter();
@@ -32,7 +33,6 @@ export default function ScannerScreen() {
   const resetScanSession = useScannerStore((s) => s.resetScanSession);
   const setScanSessionBootstrapping = useScannerStore((s) => s.setScanSessionBootstrapping);
   const isOwner = userRole === 'business';
-  const canBuy = canPurchaseInApp();
 
   // Trial over: the server's scanner flag is off and a trial has been used —
   // its end stamp, or failing that its start date (a licence put back to no
@@ -120,8 +120,7 @@ export default function ScannerScreen() {
       if (overview.status === 'NO_LICENSE' && !overview.trialExpiredAt) {
         await startFreeTrial();
       } else {
-        // Never to the purchase screen on iPhone (utils/platformCommerce.ts).
-        if (canBuy) router.push(PURCHASE_ROUTE);
+        router.push(PURCHASE_ROUTE);
         return;
       }
       await loadOverview();
@@ -163,17 +162,11 @@ export default function ScannerScreen() {
         }
       : null;
 
-  // iPhone sells nothing (utils/platformCommerce.ts): the same taps get the
-  // reason only — no Purchase License or Recharge Credits button, and no
-  // word on where to buy.
-  const blockedPopup: { title: string; message: string; action?: string; route?: Href } | null = canBuy
-    ? popup
-    : scanBlockedNotice({
-        trialExpired,
-        creditsLow,
-        outOfCredits,
-        creditBalance: Number(overview?.creditBalance || 0),
-      });
+  // The same popup on both platforms. It used to drop the button on iPhone,
+  // from when nothing was sold there; the iPhone now buys through Apple
+  // In-App Purchase, so the one fix is offered there too — it just opens
+  // Credits & Licence instead of Razorpay's screen.
+  const blockedPopup: { title: string; message: string; action?: string; route?: Href } | null = popup;
 
   const leave = () => {
     setPopupHidden(true);
@@ -189,17 +182,15 @@ export default function ScannerScreen() {
     router.push(route);
   };
 
-  const bannerTitle = isTrialExpired
-    ? (canBuy ? 'Purchase Application' : 'Free trial ended')
-    : 'Start your FREE Trial Today';
+  // Trial first, the licence after it: the card reads the same on both
+  // platforms, and only where the tap goes differs (owner, 4 Dec 2026).
+  const bannerTitle = isTrialExpired ? 'Purchase Application' : 'Start your FREE Trial Today';
 
   const bannerSubtitle = isTrialExpired
-    ? (canBuy ? 'Trial expired. Purchase application to continue scanning.' : TRIAL_ENDED_LINE)
+    ? 'Trial expired. Purchase application to continue scanning.'
     : 'Scanner access will unlock instantly after starting your free trial.';
 
   const primaryActionLabel = isTrialExpired ? 'Purchase Application' : 'Start Free Trial';
-  // A free trial can still be started on iPhone; buying the application cannot.
-  const showPrimaryAction = canBuy || !isTrialExpired;
 
   return (
     <View className="flex-1 bg-white">
@@ -218,7 +209,7 @@ export default function ScannerScreen() {
               Credits Remaining: {Number(overview?.creditBalance || 0).toFixed(2)}
             </Text>
 
-            {isOwner && !showPrimaryAction ? null : isOwner ? (
+            {isOwner ? (
               <Pressable
                 onPress={handlePrimaryAction}
                 disabled={actionLoading}
