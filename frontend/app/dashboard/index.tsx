@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -35,7 +35,7 @@ import {
   startFreeTrial,
   type SubscriptionSummary,
 } from '@/utils/subscriptionApi';
-import { canPurchaseInApp } from '@/utils/platformCommerce';
+import { licencePurchaseRoute } from '@/utils/platformCommerce';
 import { useMatricesStore } from '@/store/matricesStore';
 import { useSettingsAccess } from '@/hooks/useSettingsAccess';
 import type { MatrixKey } from '@/constants/dashboardMatrices';
@@ -368,10 +368,9 @@ export default function DashboardScreen() {
   }, [loadMarketData]);
 
   const handlePurchaseLicense = useCallback(() => {
-    // The banner offers no Purchase License on iPhone; nothing else may send
-    // a shop there either (utils/platformCommerce.ts).
-    if (!canPurchaseInApp()) return;
-    router.push('/dashboard/purchase-license');
+    // Razorpay's screen on Android, Credits & Licence (Apple In-App Purchase)
+    // on iPhone — never the other platform's (utils/platformCommerce.ts).
+    router.push(licencePurchaseRoute() as Href);
   }, [router]);
 
   // A business sees the tile in every licence state — a bought subscription

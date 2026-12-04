@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Colors, Radius } from '@/constants/theme';
 
 interface TaxDiscountSectionProps {
-  /** The rate the GST invoice is set to, so the row reads "Tax (3%)". */
+  /** The rate in the small box: the GST rate, until the shop types its own. */
   taxPercent: number;
-  /** Whether the tax is being added to the MRP shown at the top. */
+  onTaxPercentChange: (percent: number) => void;
+  /** Whether that tax is being added to the MRP shown at the top. */
   taxOn: boolean;
   onTaxOnChange: (on: boolean) => void;
-  /** Whole rupees: the rate applied to the MRP, or what the shop typed over it. */
+  /** Whole rupees: the rate worked out on the MRP. Shown, not typed. */
   taxAmount: number;
-  onTaxAmountChange: (amount: number) => void;
   /** Whole rupees off the MRP shown at the top. */
   discount: number;
   onDiscountChange: (amount: number) => void;
@@ -23,6 +23,11 @@ function digits(text: string): number {
   return only ? Number(only) : 0;
 }
 
+/** A rate is a rate: 0 to 100, whole numbers. */
+function percent(text: string): number {
+  return Math.min(100, digits(text));
+}
+
 /** "1,234" — Indian grouping, no symbol (the box carries its own ₹). */
 function grouped(amount: number): string {
   return amount > 0 ? amount.toLocaleString('en-IN') : '';
@@ -32,40 +37,49 @@ function grouped(amount: number): string {
  * The Tax and Discount rows under Other Charges on the scan review, as the
  * design has them.
  *
- * Both change only the MRP shown at the top of this screen — what the shop
- * quotes over the counter. Neither reaches the invoice: the GST invoice
- * works the tax out itself, line by line, so adding it here as well would
- * charge it twice (owner, 1 Dec 2026).
+ * The shop types the rate, not the rupees: the box holds a percentage and
+ * the amount beside it is that percentage of the MRP, which appears once
+ * the radio is on (owner, 3 Dec 2026). It starts at the GST rate the
+ * invoice screen is set to, so the usual case needs no typing at all.
  *
- * The percentage is the GST rate the invoice screen is set to, and the
- * amount is that rate applied to the MRP until the shop types its own.
+ * Both rows change only the MRP shown at the top of this screen — what the
+ * shop quotes over the counter. Neither reaches the invoice: the GST
+ * invoice works the tax out itself, line by line, so adding it here as
+ * well would charge it twice (owner, 1 Dec 2026).
  */
 export const TaxDiscountSection = memo(function TaxDiscountSection({
   taxPercent,
+  onTaxPercentChange,
   taxOn,
   onTaxOnChange,
   taxAmount,
-  onTaxAmountChange,
   discount,
   onDiscountChange,
 }: TaxDiscountSectionProps) {
   return (
     <>
       <View style={[styles.tile, taxOn && styles.tileOn]}>
-        <Text style={styles.label}>Tax ({taxPercent}%)</Text>
+        <Text style={styles.label}>Tax</Text>
+        <View style={styles.pctBox}>
+          <TextInput
+            style={styles.pctInput}
+            value={taxPercent > 0 ? String(taxPercent) : ''}
+            onChangeText={(text) => onTaxPercentChange(percent(text))}
+            keyboardType="number-pad"
+            maxLength={3}
+            placeholder="0"
+            placeholderTextColor={Colors.placeholder}
+            accessibilityLabel="Tax percentage"
+          />
+          <Text style={styles.pctSign}>%</Text>
+        </View>
+
         <View style={styles.right}>
-          <View style={styles.box}>
-            <Text style={styles.rupee}>₹</Text>
-            <TextInput
-              style={styles.input}
-              value={grouped(taxAmount)}
-              onChangeText={(text) => onTaxAmountChange(digits(text))}
-              keyboardType="number-pad"
-              placeholder="0"
-              placeholderTextColor={Colors.placeholder}
-              accessibilityLabel="Tax amount"
-            />
-          </View>
+          {taxOn ? (
+            <Text style={styles.amount} numberOfLines={1}>
+              ₹ {taxAmount.toLocaleString('en-IN')}
+            </Text>
+          ) : null}
           <Pressable
             onPress={() => onTaxOnChange(!taxOn)}
             hitSlop={8}
@@ -115,7 +129,30 @@ const styles = StyleSheet.create({
   },
   tileOn: { borderColor: Colors.brand },
   label: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  // The rate sits next to the word Tax, not out by the amount.
+  pctBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginRight: 'auto',
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  pctInput: {
+    minWidth: 20,
+    padding: 0,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    textAlign: 'center',
+  },
+  pctSign: { fontSize: 13, fontWeight: '700', color: Colors.textMuted },
+  amount: { fontSize: 14.5, fontWeight: '800', color: Colors.textPrimary },
   box: {
     flexDirection: 'row',
     alignItems: 'center',

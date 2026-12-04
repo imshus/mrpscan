@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 
 import { ScannerFinalTab } from '@/components/scanner/ScannerFinalTab';
 import { PriceCard } from '@/components/scanner/PriceCard';
+import { TaxDiscountSection } from '@/components/scanner/TaxDiscountSection';
 import {
   CardHeader,
   FloatingCard,
@@ -17,6 +18,8 @@ import { Colors } from '@/constants/theme';
 import { ItemCodePicker } from '@/components/scanner/ItemCodePicker';
 import { useShake } from '@/components/auth/AuthKit';
 import { useFormulaStore } from '@/store/formulaStore';
+import { useInvoiceStore } from '@/store/invoiceStore';
+import { useScannerStore } from '@/store/scannerStore';
 import type { ScanItemData, StoneEntry, StructuredScanData } from '@/types/scanner';
 
 /**
@@ -25,6 +28,7 @@ import type { ScanItemData, StoneEntry, StructuredScanData } from '@/types/scann
  * read as "no vibration" for the packet code and the labour rate.
  */
 import { resolveItemIdentity } from '@/utils/itemIdentity';
+import { formatIndianCurrency } from '@/utils/scanPriceCalculation';
 import { DIAMOND_SHAPE_OPTIONS, type StoneSelectOption } from '@/constants/stoneRateOptions';
 import { fetchDiamondRates, fetchGoldRates } from '@/utils/ratesApi';
 import type { GoldRate, TaxSettings } from '@/types/rates';
@@ -87,6 +91,32 @@ export function ReviewScannedResultsModal({
   canEditPurityPercent = true,
   calculationRateAccess = 'both',
 }: ReviewScannedResultsModalProps) {
+  // Tax and Discount (components/scanner/TaxDiscountSection), under Other
+  // Charges. The shop types a rate, which starts at the GST rate the
+  // invoice is set to, and the amount is that rate applied to the MRP.
+  // Both move the MRP on this card and nothing else: the wishlist saves the
+  // priced MRP, and the GST invoice works its own tax out line by line, so
+  // it is never charged twice (owner, 1 Dec 2026).
+  const gstRate = useInvoiceStore((s) => s.gstRate);
+  const [taxOn, setTaxOn] = useState(false);
+  const [typedPercent, setTypedPercent] = useState<number | null>(null);
+  const [discount, setDiscount] = useState(0);
+  const taxPercent = typedPercent ?? gstRate;
+  const baseMrp = Number(pricing.ultimateMrp) || 0;
+  const taxAmount = Math.round((baseMrp * taxPercent) / 100);
+  const appliedDiscount = Math.min(discount, baseMrp);
+  const shownMrp = baseMrp - appliedDiscount + (taxOn ? taxAmount : 0);
+
+  // The discount goes with the price to the Estimated Invoice, which shows
+  // it as its own line under the charges and nets the Final MRP of it. The
+  // tax does not: the GST invoice works its own out, line by line.
+  const setPreviewDiscount = useScannerStore((state) => state.setPreviewDiscount);
+  useEffect(() => {
+    setPreviewDiscount(appliedDiscount);
+  }, [appliedDiscount, setPreviewDiscount]);
+  const mrpDisplay =
+    baseMrp > 0 && shownMrp !== baseMrp ? formatIndianCurrency(shownMrp) : pricing.ultimateMrpDisplay;
+
   const activeFormula = useFormulaStore((s) => s.activeFormula);
   const formula2Rules = useFormulaStore((s) => s.formula2Rules);
 
@@ -539,7 +569,7 @@ export function ReviewScannedResultsModal({
       >
         <PriceCard
           label="MRP"
-          amount={pricing.ultimateMrpDisplay}
+          amount={mrpDisplay}
           style={styles.mrpCard}
         />
         {pricing.pricingError ? (
@@ -624,6 +654,17 @@ export function ReviewScannedResultsModal({
           onFieldChange={handleUserFieldChange}
           onStoneEntryChange={handleStoneEntryChange}
           onRateErrorChange={handleStoneRateErrorChange}
+          taxAndDiscount={
+            <TaxDiscountSection
+              taxPercent={taxPercent}
+              onTaxPercentChange={setTypedPercent}
+              taxOn={taxOn}
+              onTaxOnChange={setTaxOn}
+              taxAmount={taxAmount}
+              discount={discount}
+              onDiscountChange={setDiscount}
+            />
+          }
         />
         </Animated.View>
 

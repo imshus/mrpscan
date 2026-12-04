@@ -19,6 +19,18 @@ export type RateEditPermissionKey =
   | 'edit_rate_colorstone'
   | 'edit_rate_labour';
 
+/**
+ * What the employee sees on History, and whose. The four lists are what
+ * their History screen offers; `history_all_employees` widens every one of
+ * them from their own work to the whole shop's.
+ */
+export type HistoryPermissionKey =
+  | 'history_tag'
+  | 'history_cart'
+  | 'history_wishlist'
+  | 'history_estimate'
+  | 'history_all_employees';
+
 export type ScannerCalculationPermissionKey =
   | 'scan_edit_purity_percent'
   | 'scan_rate_rtgs'
@@ -29,7 +41,8 @@ export type EmployeePermissionKey =
   | ExtraPermissionKey
   | SettingsPermissionKey
   | RateEditPermissionKey
-  | ScannerCalculationPermissionKey;
+  | ScannerCalculationPermissionKey
+  | HistoryPermissionKey;
 
 export type EmployeePermissions = Record<EmployeePermissionKey, boolean>;
 

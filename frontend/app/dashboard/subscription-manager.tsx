@@ -34,8 +34,6 @@ import {
 } from '@/utils/subscriptionApi';
 import { KeyboardAwareScrollView } from '@/components/ui/KeyboardAwareScrollView';
 import {
-  ACCOUNT_STATUS_SUBTITLE,
-  ACCOUNT_STATUS_TITLE,
   accountStatusLines,
   canPurchaseInApp,
 } from '@/utils/platformCommerce';
@@ -147,7 +145,9 @@ export default function SubscriptionManagerScreen() {
   // Credits, no licence price, no Purchase Now (utils/platformCommerce.ts).
   const canBuy = canPurchaseInApp();
   const canManagePayments = userRole === 'business' && canBuy;
-  const screenTitle = canBuy ? 'Credits & Subscription' : ACCOUNT_STATUS_TITLE;
+  // One name on both platforms: the screen does the same job on each, and
+  // only the till behind it differs (owner, 4 Dec 2026).
+  const screenTitle = 'Credits & Subscription';
   // iPhone sells through Apple In-App Purchase only (utils/appleIap.ts);
   // everything Android shows stays as it was.
   const canManageApple = userRole === 'business' && canBuyWithApple();
@@ -408,7 +408,7 @@ export default function SubscriptionManagerScreen() {
           <View style={styles.headerTextWrap}>
             <Text style={styles.headerTitle}>{screenTitle}</Text>
             <Text style={styles.headerSubtitle}>
-              {canBuy ? 'Manage your credits, usage and payments' : ACCOUNT_STATUS_SUBTITLE}
+              Manage your credits, usage and payments
             </Text>
           </View>
         </View>
@@ -440,13 +440,12 @@ export default function SubscriptionManagerScreen() {
                 <Text style={styles.walletLabel}>Wallet Balance</Text>
                 <Text style={styles.walletValue}>{currencyDisplay(overview.creditBalance)}</Text>
 
-                {/* iPhone: where the account stands, said plainly, with no
-                    word on where to buy. Android shows the buttons below. */}
-                {canBuy
-                  ? null
-                  : accountStatusLines(overview).map((line) => (
-                      <Text key={line} style={styles.statusNote}>{line}</Text>
-                    ))}
+                {/* Where the account stands, on both platforms: a licence
+                    that ran out, a trial that is over, a wallet that cannot
+                    pay for a scan. Nothing for an account that is fine. */}
+                {accountStatusLines(overview).map((line) => (
+                  <Text key={line} style={styles.statusNote}>{line}</Text>
+                ))}
 
                 {showStartTrial ? (
                   <Pressable disabled={busyAction !== null} onPress={handleStartTrial} style={styles.heroBtn}>

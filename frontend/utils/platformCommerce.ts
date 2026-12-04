@@ -27,6 +27,25 @@ export function canPurchaseInApp(): boolean {
 }
 
 /**
+ * Where a tap that buys the licence goes.
+ *
+ * Android buys through Razorpay on its own purchase screen. The iPhone buys
+ * through Apple In-App Purchase, which lives on Credits & Licence, so the tap
+ * opens that screen and the shop picks the licence there — the App Store sheet
+ * is never fired straight off a banner (owner, 4 Dec 2026).
+ */
+export function licencePurchaseRoute(): string {
+  return canPurchaseInApp() ? '/dashboard/purchase-license' : '/dashboard/subscription-manager';
+}
+
+/** The same two screens, opened where credits are topped up. */
+export function creditRechargeRoute(): { pathname: string; params?: Record<string, string> } {
+  return canPurchaseInApp()
+    ? { pathname: '/dashboard/purchase-license', params: { recharge: '1' } }
+    : { pathname: '/dashboard/subscription-manager' };
+}
+
+/**
  * The Settings tile and the screen it opens, on iPhone, where that screen
  * reports the account and sells nothing. "Subscription" read as something
  * on offer.

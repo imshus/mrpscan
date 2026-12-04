@@ -11,7 +11,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { estimateBreakdown, estimateText, estimateHtml, estimateRows } = await import(
+const { estimateBreakdown, estimateText, estimateHtml, estimateRows, withDiscount } = await import(
   pathToFileURL(path.join(ROOT, 'utils', 'estimateBreakdown.ts')).href
 );
 
@@ -23,7 +23,7 @@ test('one scan: each line goes to its row, and the total is the invoice subtotal
     line('labour-charge', 4480), line('wastage', 3881), line('other-charge-a', 300),
   ];
   const b = estimateBreakdown(rows);
-  assert.deepEqual(b, { gold: 44438, diamond: 10800, colorstone: 200, labour: 4480, wastage: 3881, otherCharges: 300, total: 64099 });
+  assert.deepEqual(b, { gold: 44438, diamond: 10800, colorstone: 200, labour: 4480, wastage: 3881, otherCharges: 300, discount: 0, total: 64099 });
   assert.equal(b.total, rows.reduce((s, r) => s + r.amount, 0));
 });
 
@@ -117,4 +117,22 @@ test('a single scan names its tag in the text and the PDF', () => {
   // for a name and a code it does not have.
   assert.ok(!estimateText(b, 'x').includes('Item Name'));
   assert.ok(!estimateHtml(b, { title: 'x' }).includes('Item Code'));
+});
+
+test('a discount: its own row under the charges, and the Final MRP is net of it', () => {
+  const b = withDiscount(estimateBreakdown([line('gold-base-metal', 40000), line('labour-charge', 4000)]), 500);
+  assert.equal(b.discount, 500);
+  assert.equal(b.total, 43500);
+  const rows = estimateRows(b);
+  assert.deepEqual(rows[rows.length - 1], { label: 'Discount', value: '− ₹500' });
+  assert.ok(estimateText(b, 'LR110785').includes('Discount: − ₹500\nFinal MRP: ₹43,500'));
+  assert.match(estimateHtml(b, { title: 'LR110785' }), /<td>Discount<\/td><td class="v">− ₹500<\/td>/);
+});
+
+test('a discount is replaced, never stacked, and cannot go below nothing', () => {
+  const once = withDiscount(estimateBreakdown([line('gold-base-metal', 10000)]), 2000);
+  assert.equal(withDiscount(once, 3000).total, 7000);
+  assert.equal(withDiscount(once, 99999).total, 0);
+  assert.equal(withDiscount(once, 0).total, 10000);
+  assert.equal(withDiscount(once, -5).discount, 0);
 });

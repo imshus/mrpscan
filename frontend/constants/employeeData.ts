@@ -17,6 +17,12 @@ export const DEFAULT_EMPLOYEE_PERMISSIONS: EmployeePermissions = {
   scan_edit_purity_percent: false,
   scan_rate_rtgs: true,
   scan_rate_cash: true,
+  // History: the four lists on, their own work only (owner, 3 Dec 2026).
+  history_tag: true,
+  history_cart: true,
+  history_wishlist: true,
+  history_estimate: true,
+  history_all_employees: false,
 };
 
 export const GENDER_OPTIONS = ['Male', 'Female', 'Other'] as const;

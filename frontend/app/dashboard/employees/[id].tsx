@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/dashboard/BottomNav';
 import { DeleteEmployeeModal } from '@/components/employees/DeleteEmployeeModal';
+import { EmployeeCreditsCard } from '@/components/employees/EmployeeCreditsCard';
 import { EmployeeInfoCard } from '@/components/employees/EmployeeInfoCard';
 import { EmployeePermissionsPreview } from '@/components/employees/EmployeePermissionsPreview';
 import { EmployeeProfileHeader } from '@/components/employees/EmployeeProfileHeader';
@@ -13,7 +14,12 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useSettingsAccess } from '@/hooks/useSettingsAccess';
 import { loadEmployeeIntoDraft, useEmployeeDraftStore } from '@/store/employeeDraftStore';
 import { useEmployeeStore } from '@/store/employeeStore';
-import { getEmployeeMpin, updateEmployeeApi } from '@/utils/employeeApi';
+import {
+  fetchEmployeeCredits,
+  getEmployeeMpin,
+  updateEmployeeApi,
+  type EmployeeCredits,
+} from '@/utils/employeeApi';
 import { formatPhoneForDisplay } from '@/utils/employeeCredentials';
 
 export default function EmployeeDetailScreen() {
@@ -33,6 +39,10 @@ export default function EmployeeDetailScreen() {
   // when the server has no readable copy. Held in this screen only, and read
   // again on every return, so Update MPIN's new value shows on the way back.
   const [mpin, setMpin] = useState<string | null | undefined>(undefined);
+  // What their scanning has used: undefined while loading, null if it
+  // could not be read. Read again on every return, so a scan run since
+  // shows without reopening the record.
+  const [credits, setCredits] = useState<EmployeeCredits | null | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,6 +50,9 @@ export default function EmployeeDetailScreen() {
       let active = true;
       void getEmployeeMpin(String(id)).then((result) => {
         if (active) setMpin(result.success ? result.mpin : null);
+      });
+      void fetchEmployeeCredits(String(id)).then((result) => {
+        if (active) setCredits(result.success ? result.credits : null);
       });
       return () => {
         active = false;
@@ -138,6 +151,19 @@ export default function EmployeeDetailScreen() {
         ) : null}
 
         <EmployeePermissionsPreview onEdit={isOwner ? () => startEdit('permissions') : undefined} />
+
+        {/* What this employee's scanning has cost; the owner's view only. */}
+        {isOwner ? (
+          <EmployeeCreditsCard
+            credits={credits}
+            onPress={() =>
+              router.push({
+                pathname: '/dashboard/employees/credits',
+                params: { id: employee.id },
+              } as unknown as Href)
+            }
+          />
+        ) : null}
 
         {isOwner ? (
         <View style={styles.revokeSection}>

@@ -11,7 +11,7 @@ export const SUPPORT_EMAIL =
  * network, and shown as the owner writes it.
  */
 export const SUPPORT_PHONE =
-  (process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? '').trim() || '+918796332440';
+  (process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? '').trim() || '+918384051151';
 
 /**
  * The voice agent's own web page, which "Request for Custom Feature" opens;
