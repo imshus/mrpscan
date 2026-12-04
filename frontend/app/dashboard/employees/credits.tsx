@@ -98,7 +98,7 @@ export default function EmployeeCreditsScreen() {
         <View style={styles.summary}>
           <View style={styles.stats}>
             {[
-              { value: String(credits?.totalScans ?? 0), label: 'Scans total' },
+              { value: String(credits?.totalScans ?? 0), label: 'Total used' },
               { value: String(credits?.monthScans ?? 0), label: 'This month' },
               { value: lastUsedLabel(credits?.lastUsedAt ?? null), label: 'Last used' },
             ].map((stat) => (

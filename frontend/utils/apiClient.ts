@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { API_BASE_URL, getApiUrl } from '@/constants/api';
 import { useAuthStore } from '@/store/authStore';
 import { canPurchaseInApp, storeSafeServerMessage } from '@/utils/platformCommerce';
@@ -7,6 +9,16 @@ import {
   currentUserScope,
   registerScopeResetCallback,
 } from '@/utils/userScopedStorage';
+
+/**
+ * Which kind of phone this is, on every request the app makes.
+ *
+ * The server writes it onto the account beside when it was last seen, so the
+ * shop list answers "who is still using this, and are they on an iPhone or
+ * an Android?" without the app having to report in separately (owner,
+ * 4 Dec 2026).
+ */
+const CLIENT_PLATFORM_HEADER = 'X-Client-Platform';
 
 export class ApiError extends Error {
   constructor(
@@ -239,6 +251,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   // the one this build's invoice bills (utils/pricingRules).
   if (!headers.has(PRICING_RULES_HEADER)) {
     headers.set(PRICING_RULES_HEADER, PRICING_RULES);
+  }
+  if (!headers.has(CLIENT_PLATFORM_HEADER)) {
+    headers.set(CLIENT_PLATFORM_HEADER, Platform.OS);
   }
 
   let requestBody: BodyInit | undefined;

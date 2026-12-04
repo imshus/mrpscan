@@ -39,7 +39,7 @@ export function rupeesExact(amount: number): string {
 export function EmployeeCreditsCard({ credits, onPress }: EmployeeCreditsCardProps) {
   const loading = credits === undefined;
   const stats: { value: string; label: string }[] = [
-    { value: loading ? '…' : String(credits?.totalScans ?? 0), label: 'Scans total' },
+    { value: loading ? '…' : String(credits?.totalScans ?? 0), label: 'Total used' },
     { value: loading ? '…' : String(credits?.monthScans ?? 0), label: 'This month' },
     { value: loading ? '…' : lastUsedLabel(credits?.lastUsedAt ?? null), label: 'Last used' },
   ];
