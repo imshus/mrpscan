@@ -3,10 +3,11 @@ import type { ScanItemData } from '@/types/scanner';
 /**
  * How a scanned piece is identified on screen and on the invoice.
  *
- * Only what Masters -> Item Code gives, at the shop's asking: when one of
- * the tag's numbers matches a saved code, the name is that row's and the
- * number is the code as the tag printed it. Without a match both are empty
- * — the raw number off the tag is not shown in its place.
+ * The name is what Masters -> Item Code gives: when one of the tag's numbers
+ * matches a saved code, that row's name; without a match, empty. The number
+ * is the matched code, else the number the tag was printed with, so the Item
+ * Code shows even when there is no Item Name (owner, 5 Dec 2026; it used to
+ * stay blank without a match).
  */
 export interface ItemIdentity {
   name: string;
@@ -16,7 +17,7 @@ export interface ItemIdentity {
 export function resolveItemIdentity(scanData: ScanItemData): ItemIdentity {
   return {
     name: scanData.itemName?.trim() || '',
-    number: scanData.itemCode?.trim() || '',
+    number: scanData.itemCode?.trim() || scanData.sku?.trim() || '',
   };
 }
 

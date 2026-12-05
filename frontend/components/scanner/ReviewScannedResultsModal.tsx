@@ -603,7 +603,7 @@ export function ReviewScannedResultsModal({
             <Text style={styles.itemTileLabel}>Item Code</Text>
             <View style={styles.itemTileValueRow}>
               <Text style={[styles.itemTileValue, styles.itemTileValueGrow]} numberOfLines={1}>
-                {/* Only a code matched in Masters -> Item Code; none, a dash. */}
+                {/* The matched Masters code, else the tag's own number; a dash only when neither. */}
                 {itemIdentity.number || '—'}
               </Text>
               <ChevronDown size={14} color={Colors.textMuted} />
