@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import { Colors, Radius } from '@/constants/theme';
 
@@ -44,6 +44,12 @@ export function AddDataMenu({ options, onAdd }: AddDataMenuProps) {
         accessibilityState={{ expanded: open }}
       >
         <Text style={styles.buttonText}>+ Add Data</Text>
+        {/* The dropdown sign beside it: down while closed, up while open. */}
+        {open ? (
+          <ChevronUp size={18} color={Colors.primaryDark} strokeWidth={2.6} />
+        ) : (
+          <ChevronDown size={18} color={Colors.primaryDark} strokeWidth={2.6} />
+        )}
       </Pressable>
       {open ? (
         <View style={styles.list}>
@@ -76,7 +82,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   wrapOpen: {},
-  button: { paddingVertical: 14, alignItems: 'center' },
+  button: { paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   buttonText: { fontSize: 14, fontWeight: '800', color: Colors.primaryDark },
   list: { borderTopWidth: 1, borderTopColor: Colors.border },
   row: {
