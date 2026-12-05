@@ -35,13 +35,13 @@ interface OtpBoxProps {
   resendLoading?: boolean;
   label?: string;
   autoFocus?: boolean;
-  /** Resend countdown in seconds (mockup default 30). */
+  /** Resend countdown in seconds: one minute (owner, 5 Dec 2026). */
   seconds?: number;
 }
 
 /**
  * 6-digit OTP entry ported from the mockup's `.otp-box`:
- * dashed cream card, square digit cells, "Resend code in 0:30" countdown.
+ * dashed cream card, square digit cells, "Resend code in 1:00" countdown.
  * A single invisible input overlays the cells so SMS autofill keeps working.
  */
 export function OtpBox({
@@ -51,7 +51,7 @@ export function OtpBox({
   resendLoading,
   label = 'Enter the 6-digit code sent to your phone',
   autoFocus = true,
-  seconds = 30,
+  seconds = 60,
 }: OtpBoxProps) {
   const inputRef = useRef<TextInput>(null);
   const [remaining, setRemaining] = useState(seconds);

@@ -322,7 +322,7 @@ export async function sendEmployeePhoneOtp(
     const wait = Number(unwrapped.resendAfterSeconds);
     return {
       success: true,
-      resendAfterSeconds: Number.isFinite(wait) && wait > 0 ? wait : 30,
+      resendAfterSeconds: Number.isFinite(wait) && wait > 0 ? wait : 60,
       transfer: readPhoneTransfer(unwrapped.transfer),
     };
   } catch (error) {

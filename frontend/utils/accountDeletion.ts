@@ -14,7 +14,7 @@ export const DELETE_CONFIRM_WORD = 'DELETE';
 export const ACCOUNT_DELETE_OTP_LENGTH = 6;
 
 /** Another code may be asked for this long after the last one was texted. */
-export const ACCOUNT_DELETE_RESEND_SECONDS = 30;
+export const ACCOUNT_DELETE_RESEND_SECONDS = 60;
 
 /**
  * The delete button works only with the whole code. The owner dropped the
