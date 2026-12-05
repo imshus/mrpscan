@@ -72,7 +72,14 @@ interface ScannerState {
    * customer pays the figure they were shown (owner, 5 Dec 2026).
    */
   previewTaxOn: boolean;
-  setPreviewTaxOn: (taxOn: boolean) => void;
+  /**
+   * The rupees of tax that tick put on the card, and the rate it was worked
+   * at. The Estimated Invoice prints them as its Tax line, so the card, the
+   * estimate and the bill all quote the one figure (owner, 5 Dec 2026).
+   */
+  previewTaxAmount: number;
+  previewTaxPercent: number;
+  setPreviewTax: (taxOn: boolean, amount: number, percent: number) => void;
   bumpMrpRefresh: () => void;
   setSelectedType: (type: JewelleryType) => void;
   setScanMode: (mode: ScanMode) => void;
@@ -127,6 +134,8 @@ const initialSessionState = {
   previewOtherCharges: null as PreviewOtherCharges | null,
   previewDiscount: 0,
   previewTaxOn: false,
+  previewTaxAmount: 0,
+  previewTaxPercent: 0,
   analysisPending: false,
   fieldConfidence: {} as Record<string, number>,
 };
@@ -221,7 +230,12 @@ export const useScannerStore = create<ScannerState>((set) => ({
     set({ previewPricing: pricing, previewOtherCharges: otherCharges }),
   setPreviewDiscount: (discount) =>
     set({ previewDiscount: Math.max(0, Math.round(Number(discount) || 0)) }),
-  setPreviewTaxOn: (taxOn) => set({ previewTaxOn: Boolean(taxOn) }),
+  setPreviewTax: (taxOn, amount, percent) =>
+    set({
+      previewTaxOn: Boolean(taxOn),
+      previewTaxAmount: taxOn ? Math.max(0, Math.round(Number(amount) || 0)) : 0,
+      previewTaxPercent: taxOn ? Math.max(0, Number(percent) || 0) : 0,
+    }),
   bumpMrpRefresh: () => set((state) => ({ mrpRefreshToken: Date.now() })),
 }));
 

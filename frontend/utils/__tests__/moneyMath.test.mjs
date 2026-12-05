@@ -665,17 +665,19 @@ test("totals: the app's GST and grand total are the server's", { skip: NO_SERVER
 });
 
 /**
- * The three cases the owner set out on 5 Dec 2026, on one piece: gold
- * 1,00,000, diamond 50,000, labour 10,000, MRP 1,60,000 at 3% GST.
+ * The four cases the owner set out on 5 Dec 2026, on one piece: gold
+ * 1,00,000, diamond 50,000, labour 10,000, charges 1,60,000 at 3% GST.
  *
- *  (1) Tax unticked, no discount — the estimate stands and the GST invoice
- *      ends on the same 1,60,000, the tax taken out of it;
- *  (2) Tax unticked, 5,000 off — the estimate ends on 1,55,000 and the GST
- *      invoice reaches the same figure, the tax taken out of it;
- *  (3) Tax ticked — the review has already added the tax, so both documents
- *      are the same sheet: 1,60,000 of goods and 4,800 on top.
+ * One rule covers them all: the GST invoice ends on the figure the review
+ * card quoted — the charges, less what the shop took off, plus the tax it
+ * ticked — and the tax is worked back out of that figure rather than added
+ * on. Only gold moves; diamond and labour print what the shop entered.
  *
- * Only gold moves. Diamond and labour print what the shop entered.
+ *  (1) Tax off, nothing off   1,60,000 → gold 95,340, tax 4,660
+ *  (2) Tax off, 5,000 off     1,55,000 → gold 90,485, tax 4,515
+ *  (3) Tax on,  nothing off   1,64,800 → gold 1,00,000, tax 4,800; the
+ *      division lands back on the lines, so the two sheets are identical
+ *  (4) Tax on,  800 off       1,64,000 → gold 99,223, tax 4,777
  */
 const OWNERS_PIECE = () =>
   buildInvoiceLines(
@@ -737,8 +739,12 @@ test('reverse GST (2): Tax unticked, 5,000 off — the bill ends on the discount
   assert.equal(sumLineAmounts(printed), 160000);
 });
 
-test('reverse GST (3): Tax ticked — the GST invoice is the estimate, line for line', () => {
-  const rows = OWNERS_PIECE();
+test('reverse GST (3): Tax ticked, nothing off — the GST invoice is the estimate, line for line', () => {
+  const printed = OWNERS_PIECE();
+  // The card quoted 1,60,000 + 4,800 of tax. Working that back out lands on
+  // the very lines the shop entered, so nothing moves.
+  const rows = takeTaxOutOfLines(printed, 3, true, sumLineAmounts(printed) + 4800);
+  assert.deepEqual(rows, printed);
   assert.deepEqual(billed(rows), {
     gold: 100000,
     diamond: 50000,
@@ -750,11 +756,30 @@ test('reverse GST (3): Tax ticked — the GST invoice is the estimate, line for 
   });
 });
 
+test('reverse GST (4): Tax ticked, 800 off — the bill ends on the quoted 1,64,000', () => {
+  const printed = OWNERS_PIECE();
+  const rows = takeTaxOutOfLines(printed, 3, true, sumLineAmounts(printed) + 4800 - 800);
+  assert.deepEqual(billed(rows), {
+    gold: 99223,
+    diamond: 50000,
+    labour: 10000,
+    subtotal: 159223,
+    cgst: 2388.35,
+    sgst: 2388.35,
+    grandTotal: 164000,
+  });
+  // The estimate's own Tax line stays the card's 4,800 against a 4,777 bill;
+  // it is the grand total the two sheets must agree on, not the split.
+  assert.equal(sumLineAmounts(printed) + 4800 - 800, 164000);
+});
+
 test('reverse GST: the server bills the figures the app printed', { skip: NO_SERVER }, () => {
   const printed = OWNERS_PIECE();
   for (const [name, target, grand] of [
-    ['no discount', undefined, 160000],
-    ['5,000 off', sumLineAmounts(printed) - 5000, 155000],
+    ['tax off, no discount', undefined, 160000],
+    ['tax off, 5,000 off', sumLineAmounts(printed) - 5000, 155000],
+    ['tax on, no discount', sumLineAmounts(printed) + 4800, 164800],
+    ['tax on, 800 off', sumLineAmounts(printed) + 4000, 164000],
   ]) {
     const rows = takeTaxOutOfLines(printed, 3, true, target);
     const figures = serverMath.computeInvoiceFigures({

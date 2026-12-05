@@ -33,6 +33,8 @@ export default function InvoicePreviewScreen() {
   // What the shop took off on the scan review. One scan's discount is that
   // scan's; a cart is billed as a whole, so it does not carry it.
   const previewDiscount = useScannerStore((state) => state.previewDiscount);
+  // The tax that tick put on the card, printed as the estimate's Tax line.
+  const previewTaxAmount = useScannerStore((state) => state.previewTaxAmount);
 
   const customer = useInvoiceStore((state) => state.customer);
   // Estimated Invoice (the MRP Breakdown, no tax) or GST Invoice (the
@@ -195,6 +197,7 @@ export default function InvoicePreviewScreen() {
           pieces={isCart ? estimatePieceNames : undefined}
           item={isCart ? undefined : estimateItem}
           discount={isCart ? 0 : previewDiscount}
+          tax={isCart ? 0 : previewTaxAmount}
         />
       )}
 

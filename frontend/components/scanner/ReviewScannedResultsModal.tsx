@@ -111,15 +111,16 @@ export function ReviewScannedResultsModal({
   // it as its own line under the charges and nets the Final MRP of it. The
   // tax does not: the GST invoice works its own out, line by line.
   const setPreviewDiscount = useScannerStore((state) => state.setPreviewDiscount);
-  const setPreviewTaxOn = useScannerStore((state) => state.setPreviewTaxOn);
+  const setPreviewTax = useScannerStore((state) => state.setPreviewTax);
   useEffect(() => {
     setPreviewDiscount(appliedDiscount);
   }, [appliedDiscount, setPreviewDiscount]);
-  // Whether Tax was ticked goes over too: with it off and nothing taken off,
-  // the GST invoice takes the tax out of this MRP rather than adding it on.
+  // The tax goes over too: ticked, the estimate prints these rupees and the
+  // bill adds the same on top; unticked, the GST invoice takes the tax back
+  // out of this MRP instead of adding it on.
   useEffect(() => {
-    setPreviewTaxOn(taxOn);
-  }, [taxOn, setPreviewTaxOn]);
+    setPreviewTax(taxOn, taxAmount, taxPercent);
+  }, [taxOn, taxAmount, taxPercent, setPreviewTax]);
   const mrpDisplay =
     baseMrp > 0 && shownMrp !== baseMrp ? formatIndianCurrency(shownMrp) : pricing.ultimateMrpDisplay;
 

@@ -14,16 +14,24 @@ export interface EstimateBreakdown {
   labour: number;
   wastage: number;
   otherCharges: number;
+  /** The charges above added up, before tax and discount. */
+  subTotal: number;
+  /**
+   * The tax the shop ticked on the scan review, in whole rupees; already in
+   * the total. Zero when Tax was left unticked, and the GST invoice then
+   * works the tax back out of this price instead (owner, 5 Dec 2026).
+   */
+  tax: number;
   /** What the shop took off for this customer; already out of the total. */
   discount: number;
-  /** Final MRP: every line, less the discount. */
+  /** Grand Total: the sub total, less the discount, plus the tax. */
   total: number;
 }
 
 export function estimateBreakdown(rows: readonly InvoiceLineItemRow[]): EstimateBreakdown {
   const out: EstimateBreakdown = {
     gold: 0, diamond: 0, colorstone: 0, labour: 0, wastage: 0, otherCharges: 0,
-    discount: 0, total: 0,
+    subTotal: 0, tax: 0, discount: 0, total: 0,
   };
   for (const row of rows) {
     const amount = Number(row.amount) || 0;
@@ -34,24 +42,33 @@ export function estimateBreakdown(rows: readonly InvoiceLineItemRow[]): Estimate
     else if (key === 'labour-charge') out.labour += amount;
     else if (key === 'wastage') out.wastage += amount;
     else out.otherCharges += amount;
+    out.subTotal += amount;
     out.total += amount;
   }
   return out;
 }
 
 /**
- * The same breakdown with the discount the shop gave this customer taken
- * off: a Discount line of its own, and a Final MRP that is the price they
- * actually pay (owner, 3 Dec 2026).
+ * The same breakdown with what the shop set on the scan review applied: the
+ * discount as its own line, and the tax it ticked on its own line above it,
+ * so the estimate reads Sub Total, Tax, Discount, Grand Total — the order
+ * the GST invoice prints, ending on the same figure (owner, 5 Dec 2026).
+ *
+ * The tax is the review's own rupees, not a rate applied again here, so the
+ * card, the estimate and the bill cannot disagree about it.
  *
  * A discount larger than the piece is worth takes it to nothing rather than
- * below it, and discounting twice is not possible: the discount replaces
- * whatever was there, it does not stack.
+ * below it, and neither the tax nor the discount stacks: both replace
+ * whatever was there.
  */
-export function withDiscount(b: EstimateBreakdown, discount: number): EstimateBreakdown {
-  const gross = b.total + b.discount;
-  const applied = Math.min(Math.max(0, Math.round(Number(discount) || 0)), gross);
-  return { ...b, discount: applied, total: gross - applied };
+export function withDiscount(
+  b: EstimateBreakdown,
+  discount: number,
+  tax = 0,
+): EstimateBreakdown {
+  const applied = Math.min(Math.max(0, Math.round(Number(discount) || 0)), b.subTotal);
+  const charged = Math.max(0, Math.round(Number(tax) || 0));
+  return { ...b, discount: applied, tax: charged, total: b.subTotal - applied + charged };
 }
 
 /** One piece of a cart on the Estimated Invoice: what it is, and its own figures. */
@@ -106,6 +123,10 @@ export function estimateRows(b: EstimateBreakdown): { label: string; value: stri
   rows.push({ label: 'Labour Amount', value: rupees(b.labour) });
   if (b.wastage > 0) rows.push({ label: 'Wastage Amount', value: rupees(b.wastage) });
   if (b.otherCharges > 0) rows.push({ label: 'Other Charges Total', value: rupees(b.otherCharges) });
+  // Sub Total and Tax always print, the way the GST invoice prints them, so
+  // the two sheets read alike even where the tax is nothing.
+  rows.push({ label: 'Sub Total', value: rupees(b.subTotal) });
+  rows.push({ label: 'Tax', value: rupees(b.tax) });
   if (b.discount > 0) rows.push({ label: 'Discount', value: `− ${rupees(b.discount)}` });
   return rows;
 }
@@ -120,7 +141,7 @@ export function estimateText(
     `MRP Breakdown — ${title}`,
     ...(piece ? [`Item Name: ${piece.name || '—'}`, `Item Code: ${piece.code || '—'}`] : []),
     ...estimateRows(b).map((row) => `${row.label}: ${row.value}`),
-    `Final MRP: ${rupees(b.total)}`,
+    `Grand Total: ${rupees(b.total)}`,
   ].join('\n');
 }
 
@@ -192,9 +213,9 @@ function pageHtml(opts: EstimateHtmlOptions, cards: string): string {
   </body></html>`;
 }
 
-/** A one-page PDF of the same card: the shop, the piece, the rows, the Final MRP. */
+/** A one-page PDF of the same card: the shop, the piece, the rows, the Grand Total. */
 export function estimateHtml(b: EstimateBreakdown, opts: EstimateHtmlOptions): string {
-  return pageHtml(opts, cardHtml('MRP Breakdown', b, 'Final MRP', opts.piece));
+  return pageHtml(opts, cardHtml('MRP Breakdown', b, 'Grand Total', opts.piece));
 }
 
 /** The cart's PDF: the card the screen shows for each tag, then the Grand Total. */

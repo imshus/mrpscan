@@ -96,6 +96,7 @@ export function useInvoiceComputation(
   const gstRate = useInvoiceStore((state) => state.gstRate);
   const previewDiscount = useScannerStore((state) => state.previewDiscount);
   const previewTaxOn = useScannerStore((state) => state.previewTaxOn);
+  const previewTaxAmount = useScannerStore((state) => state.previewTaxAmount);
 
   const selectedKarat = useMemo(
     () => resolveScannedKarat(scanData.karat, scanData.tunch) || '14K',
@@ -125,22 +126,37 @@ export function useInvoiceComputation(
       ),
     [pricing, selectedKarat, otherChargeItems, otherChargeRemarks],
   );
-  // Tax unticked: the price the customer was quoted on the review is the
-  // whole of what they pay, so the bill works the tax back out of it rather
-  // than adding it on (owner, 5 Dec 2026). A discount comes off that price
-  // first and the reverse runs on what is left, so both documents end on the
-  // same grand total. With Tax ticked the review has already added the tax
-  // and the GST invoice is the estimate, line for line.
-  const taxSitsInsideMrp = !previewTaxOn;
+  // The GST invoice ends on the figure the review card quoted — one rule for
+  // all four of the owner's cases (5 Dec 2026). That figure is the charges,
+  // less what the shop took off, plus the tax it ticked; the tax is then
+  // worked back out of it rather than added on, and gold carries whatever
+  // the rest of the sheet cannot.
+  //
+  //   Tax off, nothing off   1,60,000 → gold 95,340, tax 4,660
+  //   Tax off, 5,000 off     1,55,000 → gold 90,485, tax 4,515
+  //   Tax on,  nothing off   1,64,800 → gold 1,00,000, tax 4,800 (untouched:
+  //                                      the division lands back on the lines)
+  //   Tax on,  800 off       1,64,000 → gold 99,223, tax 4,777
+  //
+  // A cart is billed as a whole and carries neither, so its own lines are
+  // the figure and they come back untouched.
   const estimateLineRows = givenLines ?? scanLineItemRows;
   const lineItemRows = useMemo(() => {
-    if (!taxSitsInsideMrp) return estimateLineRows;
+    if (givenLines) return givenLines;
     const quoted = Math.max(
       0,
-      sumLineAmounts(estimateLineRows) - (givenLines ? 0 : previewDiscount),
+      sumLineAmounts(estimateLineRows) - previewDiscount + (previewTaxOn ? previewTaxAmount : 0),
     );
     return takeTaxOutOfLines(estimateLineRows, gstRate, intraState, quoted);
-  }, [estimateLineRows, givenLines, taxSitsInsideMrp, previewDiscount, gstRate, intraState]);
+  }, [
+    estimateLineRows,
+    givenLines,
+    previewDiscount,
+    previewTaxOn,
+    previewTaxAmount,
+    gstRate,
+    intraState,
+  ]);
 
   // The subtotal is the sum of the printed lines, which is the MRP the card
   // showed, rounded.
