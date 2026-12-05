@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { REFUSAL_BUZZ } from '@/constants/haptics';
 import Animated from 'react-native-reanimated';
 
 import { ScannerFinalTab } from '@/components/scanner/ScannerFinalTab';
@@ -16,7 +15,6 @@ import { GoldRateDropdown } from '@/components/scanner/GoldRateDropdown';
 import { ChevronDown, RefreshCw } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
 import { ItemCodePicker } from '@/components/scanner/ItemCodePicker';
-import { useShake } from '@/components/auth/AuthKit';
 import { useFormulaStore } from '@/store/formulaStore';
 import { useInvoiceStore } from '@/store/invoiceStore';
 import { useScannerStore } from '@/store/scannerStore';
@@ -369,80 +367,26 @@ export function ReviewScannedResultsModal({
 
   const hasRateError = Object.values(rateErrors).some(Boolean);
 
-  /**
-   * Stones the tag announced but did not spell out.
-   *
-   * A diamond with no weight or no rate prices at nothing, so the MRP comes
-   * out as if the stone were not there — a gold price on a diamond piece.
-   * Generate Invoice turns those boxes red instead of billing it. The red is
-   * the whole message: a popup would say the same thing over the top of the
-   * very fields it is pointing at, and have to be dismissed to reach them.
-   */
-  const [showMissingStones, setShowMissingStones] = useState(false);
-  // Where the review content starts, so a refused Generate can carry the eye
-  // to the boxes it just turned red. A buzz alone left the shop looking at
-  // the bottom of a long card wondering what had happened.
+  // Where the review content and its sections sit in the scroll.
   const scrollRef = useRef<ScrollView>(null);
   const finalTabY = useRef(0);
   const sectionY = useRef({ stones: 0, labour: 0 });
   const handleSectionLayout = useCallback((section: 'stones' | 'labour', y: number) => {
     sectionY.current[section] = y;
   }, []);
-  const [shakeStyle, triggerShake] = useShake();
-  const hasIncompleteStones = useMemo(() => {
-    // A diamond needs its weight and its rate; its packet code is not a
-    // condition — the shop asked that it never go red or buzz. The labour
-    // rate is on the same footing as the stones — an empty one prices the
-    // making at nothing — so it goes red with the same shake instead of
-    // billing a piece with no labour on it.
-    const bare = (entry: StoneEntry) => !entry.weight?.trim() || !entry.rate?.trim();
-    // Colorstones were in this list and are not any more, at the shop's
-    // asking: a colourstone left blank no longer stops an invoice, and its
-    // boxes are not marked. Diamonds and the labour rate still are — those
-    // price at nothing and would quietly undercharge the piece.
-    return (
-      diamondEntries.some(bare) ||
-      !scanData.labourChargeAmount?.trim()
-    );
-  }, [diamondEntries, scanData.labourChargeAmount]);
-
-  // The diamonds come first on the card, so they win when both are empty.
-  const firstMissingSection = useMemo<'stones' | 'labour'>(() => {
-    const bare = (entry: StoneEntry) => !entry.weight?.trim() || !entry.rate?.trim();
-    const diamondsIncomplete = diamondEntries.some(bare);
-    return diamondsIncomplete ? 'stones' : 'labour';
-  }, [diamondEntries]);
-
-  // Once everything is filled the red goes away on its own, so a shop that
-  // fixes it is not left looking at a warning about nothing.
-  useEffect(() => {
-    if (!hasIncompleteStones) setShowMissingStones(false);
-  }, [hasIncompleteStones]);
 
   // No price to bill: the server refused the inputs or has no live gold rate
   // (pricing.pricingError, said under the MRP). Generate stays off until a
   // price comes back; it used to bill whatever price the card last held.
   const pricingRefused = Boolean(pricing.pricingError);
 
+  // Diamonds and labour are optional (shop's asking, Dec 2026): an empty
+  // diamond or labour rate no longer stops the invoice or turns red — it
+  // simply adds nothing to the price.
   const handleGenerateInvoice = useCallback(() => {
     if (pricingRefused) return;
-    if (hasIncompleteStones) {
-      // Red boxes, one shake and one buzz — the same refusal a wrong MPIN
-      // gives, which is a language the hand already knows.
-      setShowMissingStones(true);
-      triggerShake();
-      Vibration.vibrate(REFUSAL_BUZZ);
-      // To the section that went red, not to the top of the card — that
-      // landed on the gold rows every time, which are not what was marked.
-      // A little above it, so its heading is on screen too.
-      scrollRef.current?.scrollTo({
-        y: Math.max(finalTabY.current + sectionY.current[firstMissingSection] - 16, 0),
-        animated: true,
-      });
-      return;
-    }
     onGenerateInvoice();
-  }, [pricingRefused, hasIncompleteStones, firstMissingSection, onGenerateInvoice, triggerShake]);
+  }, [pricingRefused, onGenerateInvoice]);
 
   useEffect(() => {
     // Nothing to resolve until the tag's own karat is in: writing the 14K
@@ -697,7 +641,6 @@ export function ReviewScannedResultsModal({
         keyboardShouldPersistTaps="handled"
       >
         <Animated.View
-          style={shakeStyle}
           onLayout={(event) => {
             finalTabY.current = event.nativeEvent.layout.y;
           }}
@@ -719,7 +662,6 @@ export function ReviewScannedResultsModal({
           calculationRateAccess={calculationRateAccess}
           clubDiamonds={scanData.clubDiamonds}
           clubColorstones={scanData.clubColorstones}
-          highlightMissingStones={showMissingStones}
           onSectionLayout={handleSectionLayout}
           onToggleClubDiamonds={toggleDiamondClubbing}
           onToggleClubColorstones={toggleColorstoneClubbing}
