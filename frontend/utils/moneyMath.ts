@@ -461,3 +461,81 @@ export function buildInvoiceLines(input: InvoiceLinesInput): InvoiceLineItemRow[
 export function sumLineAmounts(rows: readonly InvoiceLineItemRow[]): number {
   return rows.reduce((sum, row) => sum + row.amount, 0);
 }
+
+const GOLD_LINE_KEY = 'gold-base-metal';
+
+/**
+ * The same lines with the GST taken out of the MRP instead of added on top.
+ *
+ * With Tax unticked on the scan review, the price the customer was quoted is
+ * the whole of what they pay, tax included. The bill must come to that
+ * figure, so the taxable value is worked back out of it — 1,60,000 carries
+ * 1,55,340 of goods and 4,660 of tax at 3%, printed as CGST 1.5% and SGST
+ * 1.5% — rather than 1,60,000 of goods plus 4,800 on top (owner,
+ * 5 Dec 2026).
+ *
+ * `grandTotal`, when given, is the figure the bill must reach: the MRP less
+ * what the shop took off on the review. A 5,000 discount on that 1,60,000
+ * bills 1,55,000 — 1,50,485 of goods and 4,515 of tax — and the discount
+ * itself is not printed again on the GST invoice, because the price already
+ * has it in. Omitted, the lines' own total is the figure to reach.
+ *
+ * Diamond, labour, wastage and other charges print what the shop entered;
+ * only gold moves, because it is the one line whose rupees follow a rate the
+ * bill itself quotes. So 1,00,000 of gold is billed 95,340 and the rest of
+ * the sheet is untouched.
+ *
+ * The server taxes each line on its own and rounds the total once
+ * (backend invoiceMath.computeInvoiceFigures), so a gold figure straight from
+ * the division can land a rupee off. The few rupees around it are tried and
+ * the one whose grand total IS the MRP is the one billed; if none is, the
+ * lines come back as they were and the bill adds the tax on as before —
+ * wrong by the shop's rule, but never wrong about its own arithmetic.
+ *
+ * A cart's lines carry a per-piece key, so none of them matches the gold line
+ * and a cart comes back untouched.
+ */
+export function takeTaxOutOfLines(
+  rows: readonly InvoiceLineItemRow[],
+  gstRatePercent: number,
+  intraState: boolean,
+  grandTotal?: number,
+): InvoiceLineItemRow[] {
+  const rate = Number.isFinite(gstRatePercent) ? roundHalfUp(gstRatePercent, 2) : 0;
+  const target = Number.isFinite(grandTotal as number)
+    ? roundHalfUp(grandTotal as number)
+    : sumLineAmounts(rows);
+  const goldIndex = rows.findIndex((row) => row.key === GOLD_LINE_KEY);
+  if (rate <= 0 || target <= 0 || goldIndex < 0) return [...rows];
+
+  const gold = rows[goldIndex];
+  const rest = sumLineAmounts(rows) - gold.amount;
+
+  const grandTotalWith = (goldAmount: number) => {
+    const amounts = rows.map((row, index) => (index === goldIndex ? goldAmount : row.amount));
+    const subtotal = amounts.reduce((sum, amount) => sum + amount, 0);
+    return computeGrandTotal(subtotal, computeInvoiceTax(amounts, rate, intraState).gst);
+  };
+
+  // Total ÷ (100 + rate) × 100 is the taxable value; what is left after the
+  // lines that do not move is gold's.
+  const fromDivision = roundHalfUp((target * 100) / (100 + rate)) - rest;
+  let billed: number | null = null;
+  for (let away = 0; away <= 5 && billed === null; away += 1) {
+    for (const candidate of away === 0 ? [fromDivision] : [fromDivision - away, fromDivision + away]) {
+      if (candidate >= 0 && grandTotalWith(candidate) === target) {
+        billed = candidate;
+        break;
+      }
+    }
+  }
+  if (billed === null) return [...rows];
+
+  const next = [...rows];
+  next[goldIndex] = {
+    ...gold,
+    amount: billed,
+    price: gold.qty > 0 ? unitPrice(gold.qty, billed, billed) : 0,
+  };
+  return next;
+}

@@ -12,6 +12,7 @@ import {
   computeInvoiceTax,
   isIntraStateSupplier,
   sumLineAmounts,
+  takeTaxOutOfLines,
 } from '@/utils/moneyMath';
 import { amountInWords } from '@/utils/numberToWords';
 import { resolveScannedKarat } from '@/utils/formulaUtils';
@@ -41,6 +42,13 @@ const EMPTY_PRICING: Pick<
 
 export interface InvoiceComputation {
   lineItemRows: InvoiceLineItemRow[];
+  /**
+   * The lines as the scan review priced them, for the Estimated Invoice.
+   * They are `lineItemRows` whenever the bill adds the tax on top; with Tax
+   * unticked the bill's gold line has moved to take the tax back out of the
+   * price, and the estimate still shows what was quoted.
+   */
+  estimateLineRows: InvoiceLineItemRow[];
   subtotal: number;
   gstRate: number;
   gstAmount: number;
@@ -86,6 +94,8 @@ export function useInvoiceComputation(
   const storedPricing = useScannerStore((state) => state.previewPricing);
   const previewOtherCharges = useScannerStore((state) => state.previewOtherCharges);
   const gstRate = useInvoiceStore((state) => state.gstRate);
+  const previewDiscount = useScannerStore((state) => state.previewDiscount);
+  const previewTaxOn = useScannerStore((state) => state.previewTaxOn);
 
   const selectedKarat = useMemo(
     () => resolveScannedKarat(scanData.karat, scanData.tunch) || '14K',
@@ -115,7 +125,22 @@ export function useInvoiceComputation(
       ),
     [pricing, selectedKarat, otherChargeItems, otherChargeRemarks],
   );
-  const lineItemRows = givenLines ?? scanLineItemRows;
+  // Tax unticked: the price the customer was quoted on the review is the
+  // whole of what they pay, so the bill works the tax back out of it rather
+  // than adding it on (owner, 5 Dec 2026). A discount comes off that price
+  // first and the reverse runs on what is left, so both documents end on the
+  // same grand total. With Tax ticked the review has already added the tax
+  // and the GST invoice is the estimate, line for line.
+  const taxSitsInsideMrp = !previewTaxOn;
+  const estimateLineRows = givenLines ?? scanLineItemRows;
+  const lineItemRows = useMemo(() => {
+    if (!taxSitsInsideMrp) return estimateLineRows;
+    const quoted = Math.max(
+      0,
+      sumLineAmounts(estimateLineRows) - (givenLines ? 0 : previewDiscount),
+    );
+    return takeTaxOutOfLines(estimateLineRows, gstRate, intraState, quoted);
+  }, [estimateLineRows, givenLines, taxSitsInsideMrp, previewDiscount, gstRate, intraState]);
 
   // The subtotal is the sum of the printed lines, which is the MRP the card
   // showed, rounded.
@@ -132,6 +157,7 @@ export function useInvoiceComputation(
 
   return {
     lineItemRows,
+    estimateLineRows,
     subtotal,
     gstRate,
     gstAmount,

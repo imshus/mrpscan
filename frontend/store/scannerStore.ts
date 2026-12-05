@@ -65,6 +65,14 @@ interface ScannerState {
    */
   previewDiscount: number;
   setPreviewDiscount: (discount: number) => void;
+  /**
+   * Whether the shop ticked Tax on the scan review, so the MRP it quoted
+   * already carries the tax. With it off and no discount, the GST invoice
+   * takes the tax out of that MRP instead of adding it on top, and the
+   * customer pays the figure they were shown (owner, 5 Dec 2026).
+   */
+  previewTaxOn: boolean;
+  setPreviewTaxOn: (taxOn: boolean) => void;
   bumpMrpRefresh: () => void;
   setSelectedType: (type: JewelleryType) => void;
   setScanMode: (mode: ScanMode) => void;
@@ -118,6 +126,7 @@ const initialSessionState = {
   previewPricing: null as FinalTabPricingResult | null,
   previewOtherCharges: null as PreviewOtherCharges | null,
   previewDiscount: 0,
+  previewTaxOn: false,
   analysisPending: false,
   fieldConfidence: {} as Record<string, number>,
 };
@@ -212,6 +221,7 @@ export const useScannerStore = create<ScannerState>((set) => ({
     set({ previewPricing: pricing, previewOtherCharges: otherCharges }),
   setPreviewDiscount: (discount) =>
     set({ previewDiscount: Math.max(0, Math.round(Number(discount) || 0)) }),
+  setPreviewTaxOn: (taxOn) => set({ previewTaxOn: Boolean(taxOn) }),
   bumpMrpRefresh: () => set((state) => ({ mrpRefreshToken: Date.now() })),
 }));
 

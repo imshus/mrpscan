@@ -51,7 +51,7 @@ export default function InvoicePreviewScreen() {
   // One source of truth for the figures: the same hook the preview sheet and
   // the generated PDF read, so this screen can never guard on a total the
   // invoice would not print.
-  const { grandTotal, lineItemRows } = useInvoiceComputation({
+  const { grandTotal, estimateLineRows } = useInvoiceComputation({
     lineItems: isCart ? (cartInvoice?.rows ?? NO_LINES) : undefined,
   });
 
@@ -189,7 +189,7 @@ export default function InvoicePreviewScreen() {
         />
       ) : (
         <EstimatedInvoicePanel
-          rows={lineItemRows}
+          rows={estimateLineRows}
           title={estimateTitle}
           shopName={getBusinessProfile(registration).businessName}
           pieces={isCart ? estimatePieceNames : undefined}

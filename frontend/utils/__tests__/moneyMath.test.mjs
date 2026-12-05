@@ -41,6 +41,7 @@ import {
   roundHalfUp,
   serverSeesDiscount,
   sumLineAmounts,
+  takeTaxOutOfLines,
   toPaise,
   wastageLineRatePerGram,
 } from '../moneyMath.ts';
@@ -661,4 +662,118 @@ test("totals: the app's GST and grand total are the server's", { skip: NO_SERVER
       assert.equal(toPaise(computeGrandTotal(subtotal, tax.gst)), figures.grandPaise, `${amounts}: grand total`);
     }
   }
+});
+
+/**
+ * The three cases the owner set out on 5 Dec 2026, on one piece: gold
+ * 1,00,000, diamond 50,000, labour 10,000, MRP 1,60,000 at 3% GST.
+ *
+ *  (1) Tax unticked, no discount — the estimate stands and the GST invoice
+ *      ends on the same 1,60,000, the tax taken out of it;
+ *  (2) Tax unticked, 5,000 off — the estimate ends on 1,55,000 and the GST
+ *      invoice reaches the same figure, the tax taken out of it;
+ *  (3) Tax ticked — the review has already added the tax, so both documents
+ *      are the same sheet: 1,60,000 of goods and 4,800 on top.
+ *
+ * Only gold moves. Diamond and labour print what the shop entered.
+ */
+const OWNERS_PIECE = () =>
+  buildInvoiceLines(
+    invoice({
+      netWtGrams: 10,
+      goldAmount: 100000,
+      stones: [{ stoneType: 'diamond', quality: '', carats: 1, amount: 50000 }],
+      labourAmount: 10000,
+      mrp: 160000,
+    }),
+  );
+
+/** What the GST invoice prints for these lines, by the server's arithmetic. */
+const billed = (rows) => {
+  const amounts = rows.map((row) => row.amount);
+  const subtotal = amounts.reduce((sum, amount) => sum + amount, 0);
+  const tax = computeInvoiceTax(amounts, 3, true);
+  return {
+    gold: rows.find((row) => row.key === 'gold-base-metal').amount,
+    diamond: rows.find((row) => row.key.startsWith('stone-')).amount,
+    labour: rows.find((row) => row.key === 'labour-charge').amount,
+    subtotal,
+    cgst: tax.cgst,
+    sgst: tax.sgst,
+    grandTotal: computeGrandTotal(subtotal, tax.gst),
+  };
+};
+
+test('reverse GST (1): Tax unticked, no discount — the bill ends on the MRP', () => {
+  const rows = takeTaxOutOfLines(OWNERS_PIECE(), 3, true);
+  assert.deepEqual(billed(rows), {
+    gold: 95340,
+    diamond: 50000,
+    labour: 10000,
+    subtotal: 155340,
+    cgst: 2330.1,
+    sgst: 2330.1,
+    grandTotal: 160000,
+  });
+  // CGST and SGST are half the 3% each, and the gold line still foots.
+  const gold = rows.find((row) => row.key === 'gold-base-metal');
+  assert.equal(roundHalfUp(gold.qty * gold.price), gold.amount);
+  assert.equal(serverSeesDiscount(gold.qty, gold.price, gold.amount), false);
+});
+
+test('reverse GST (2): Tax unticked, 5,000 off — the bill ends on the discounted price', () => {
+  const printed = OWNERS_PIECE();
+  const rows = takeTaxOutOfLines(printed, 3, true, sumLineAmounts(printed) - 5000);
+  assert.deepEqual(billed(rows), {
+    gold: 90485,
+    diamond: 50000,
+    labour: 10000,
+    subtotal: 150485,
+    cgst: 2257.28,
+    sgst: 2257.28,
+    grandTotal: 155000,
+  });
+  // The estimate is untouched: the discount is its own line there.
+  assert.equal(sumLineAmounts(printed), 160000);
+});
+
+test('reverse GST (3): Tax ticked — the GST invoice is the estimate, line for line', () => {
+  const rows = OWNERS_PIECE();
+  assert.deepEqual(billed(rows), {
+    gold: 100000,
+    diamond: 50000,
+    labour: 10000,
+    subtotal: 160000,
+    cgst: 2400,
+    sgst: 2400,
+    grandTotal: 164800,
+  });
+});
+
+test('reverse GST: the server bills the figures the app printed', { skip: NO_SERVER }, () => {
+  const printed = OWNERS_PIECE();
+  for (const [name, target, grand] of [
+    ['no discount', undefined, 160000],
+    ['5,000 off', sumLineAmounts(printed) - 5000, 155000],
+  ]) {
+    const rows = takeTaxOutOfLines(printed, 3, true, target);
+    const figures = serverMath.computeInvoiceFigures({
+      lineItems: toRequestItems(rows),
+      gstRate: 3,
+      intraState: true,
+    });
+    assert.equal(figures.grandPaise, grand * 100, `${name}: the server's grand total`);
+    assert.equal(figures.cgstPaise, figures.sgstPaise, `${name}: CGST and SGST are equal halves`);
+    for (const line of figures.lines) {
+      assert.equal(line.discountPaise, 0, `${name}: ${line.item.description} reads as no discount`);
+    }
+  }
+});
+
+test('reverse GST: a cart comes back untouched, and so does an unreachable total', () => {
+  const cart = OWNERS_PIECE().map((row) => ({ ...row, key: `piece-1-${row.key}` }));
+  assert.deepEqual(takeTaxOutOfLines(cart, 3, true), cart);
+  // Nothing to take out at 0%, and a target gold cannot reach stays as priced.
+  assert.deepEqual(takeTaxOutOfLines(OWNERS_PIECE(), 0, true), OWNERS_PIECE());
+  assert.deepEqual(takeTaxOutOfLines(OWNERS_PIECE(), 3, true, 10), OWNERS_PIECE());
 });

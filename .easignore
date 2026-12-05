@@ -1,0 +1,63 @@
+# What is NOT uploaded to EAS Build.
+#
+# It belongs at the git root, not next to eas.json: eas-cli archives the
+# repository and the build then runs in frontend/, so a file inside frontend/
+# cannot reach anything above it. That is how a stray 3.2 GB frontend.zip
+# sitting here went up with every build and broke the 2.0 GB limit
+# (5 Dec 2026) — it is neither tracked nor matched by .gitignore.
+#
+# When this file exists eas-cli reads it INSTEAD OF .gitignore, so everything
+# that must stay out has to be named here; .gitignore's rules are not applied
+# on top of it.
+
+# Installed and generated on the build server, never shipped from here.
+frontend/node_modules/
+frontend/android/
+frontend/ios/
+frontend/dist/
+frontend/.expo/
+frontend/.expo-shared/
+frontend/web-build/
+frontend/modules/**/android/build/
+frontend/modules/**/android/.cxx/
+frontend/modules/**/ios/build/
+
+# Signing material and secrets. The build takes its values from the EAS
+# environment and the profile's own `env`, never from a file sent up. docs/
+# holds the App Store Connect .p8 key and must never leave this machine.
+docs/
+frontend/credentials/
+frontend/credentials.json
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+frontend/.env.bak*
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+
+# Archives and artefacts of earlier builds.
+*.zip
+*.ipa
+*.apk
+*.aab
+*.tar.gz
+
+# Beside the app, not part of it.
+app-store/
+previews/
+output/
+iphone/
+mrpscan-design-mockup/
+# Anchored: frontend/assets holds the icon and splash, which the build needs.
+/*.png
+*.lnk
+
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
