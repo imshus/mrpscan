@@ -16,6 +16,15 @@ interface MrpBreakdownCardProps {
   /** Present when the piece carries wastage; it is part of the Final MRP. */
   wastageAmount?: string;
   otherChargesTotal?: string;
+  /**
+   * The charges above added up, before tax and discount. The Estimated
+   * Invoice shows it so the sheet reads the way the GST invoice does —
+   * Sub Total, Tax, Grand Total (owner, 5 Dec 2026). The scan review card
+   * passes nothing and keeps its short list.
+   */
+  subTotal?: string;
+  /** The tax the shop ticked on the review, added into the total below. */
+  taxAmount?: string;
   /** What the shop took off, already out of the Final MRP below it. */
   discountAmount?: string;
   /** 'Final MRP' on its own; 'Item MRP' on one piece of a cart. */
@@ -33,6 +42,8 @@ export function MrpBreakdownCard({
   labourAmount,
   wastageAmount,
   otherChargesTotal,
+  subTotal,
+  taxAmount,
   discountAmount,
   finalLabel = 'Final MRP',
   ultimateMrp,
@@ -54,6 +65,8 @@ export function MrpBreakdownCard({
       <FinRow label="Labour Amount" value={labourAmount} />
       {wastageAmount ? <FinRow label="Wastage Amount" value={wastageAmount} /> : null}
       {otherChargesTotal ? <FinRow label="Other Charges Total" value={otherChargesTotal} /> : null}
+      {subTotal ? <FinRow label="Sub Total" value={subTotal} /> : null}
+      {taxAmount ? <FinRow label="Tax" value={taxAmount} /> : null}
       {discountAmount ? <FinRow label="Discount" value={discountAmount} /> : null}
       <FinRow label={finalLabel} value={ultimateMrp} amount />
     </MetalTile>

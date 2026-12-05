@@ -47,6 +47,13 @@ interface EstimatedInvoicePanelProps {
    * 3 Dec 2026). A cart passes nothing: its discount is the invoice's.
    */
   discount?: number;
+  /**
+   * The rupees of tax the shop ticked on the review, in the Grand Total
+   * below the Sub Total — the estimate reads the way the GST invoice does,
+   * and ends on the same figure (owner, 5 Dec 2026). Unticked, it is zero
+   * and the bill works the tax back out of this price instead.
+   */
+  tax?: number;
 }
 
 function safeFileName(text: string): string {
@@ -66,10 +73,11 @@ export function EstimatedInvoicePanel({
   pieces,
   item,
   discount = 0,
+  tax = 0,
 }: EstimatedInvoicePanelProps) {
   const breakdown = useMemo(
-    () => withDiscount(estimateBreakdown(rows), discount),
-    [rows, discount],
+    () => withDiscount(estimateBreakdown(rows), discount, tax),
+    [rows, discount, tax],
   );
   // A cart, piece by piece. Empty for a single scan, and for a cart whose
   // lines carry no piece of their own — which then reads as one card, the
@@ -90,7 +98,7 @@ export function EstimatedInvoicePanel({
   const fileName = `MRP-Estimate-${safeFileName(title)}.pdf`;
   // Priced, not "priced at something": a discount down to nothing is still
   // an estimate the shop can send.
-  const ready = breakdown.total + breakdown.discount > 0;
+  const ready = breakdown.subTotal > 0;
 
   const guard = (): boolean => {
     if (ready) return true;
@@ -230,7 +238,10 @@ export function EstimatedInvoicePanel({
           labourAmount={rupees(breakdown.labour)}
           wastageAmount={breakdown.wastage > 0 ? rupees(breakdown.wastage) : undefined}
           otherChargesTotal={breakdown.otherCharges > 0 ? rupees(breakdown.otherCharges) : undefined}
+          subTotal={rupees(breakdown.subTotal)}
+          taxAmount={rupees(breakdown.tax)}
           discountAmount={breakdown.discount > 0 ? `− ${rupees(breakdown.discount)}` : undefined}
+          finalLabel="Grand Total"
           ultimateMrp={rupees(breakdown.total)}
         />
       )}

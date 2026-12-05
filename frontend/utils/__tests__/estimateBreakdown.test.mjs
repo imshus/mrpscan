@@ -23,7 +23,7 @@ test('one scan: each line goes to its row, and the total is the invoice subtotal
     line('labour-charge', 4480), line('wastage', 3881), line('other-charge-a', 300),
   ];
   const b = estimateBreakdown(rows);
-  assert.deepEqual(b, { gold: 44438, diamond: 10800, colorstone: 200, labour: 4480, wastage: 3881, otherCharges: 300, discount: 0, total: 64099 });
+  assert.deepEqual(b, { gold: 44438, diamond: 10800, colorstone: 200, labour: 4480, wastage: 3881, otherCharges: 300, subTotal: 64099, tax: 0, discount: 0, total: 64099 });
   assert.equal(b.total, rows.reduce((s, r) => s + r.amount, 0));
 });
 
@@ -39,12 +39,17 @@ test('a cart: lines of every piece are summed by kind', () => {
   assert.equal(b.total, 79500);
 });
 
-test('the text and the PDF carry the card\'s rows and Final MRP', () => {
+test('the text and the PDF carry the card\'s rows and Grand Total', () => {
   const b = estimateBreakdown([line('gold-base-metal', 44438), line('labour-charge', 4480), line('wastage', 3881)]);
-  assert.deepEqual(estimateRows(b).map((r) => r.label), ['Gold Amount', 'Labour Amount', 'Wastage Amount']);
+  // Sub Total and Tax always print, the way the GST invoice prints them,
+  // even where the shop ticked no tax (owner, 5 Dec 2026).
+  assert.deepEqual(estimateRows(b).map((r) => r.label),
+    ['Gold Amount', 'Labour Amount', 'Wastage Amount', 'Sub Total', 'Tax']);
   const text = estimateText(b, '22K Gold Chain · TAG-30145');
   assert.match(text, /Gold Amount: ₹44,438/);
-  assert.match(text, /Final MRP: ₹52,799/);
+  assert.match(text, /Sub Total: ₹52,799/);
+  assert.match(text, /Tax: ₹0/);
+  assert.match(text, /Grand Total: ₹52,799/);
   const html = estimateHtml(b, { title: '22K Gold Chain · TAG-30145', shopName: 'Garg Jewellers' });
   for (const v of ['₹44,438', '₹4,480', '₹3,881', '₹52,799', 'Garg Jewellers']) assert.ok(html.includes(v), v);
 });
@@ -110,7 +115,7 @@ test('a single scan names its tag in the text and the PDF', () => {
   const text = estimateText(b, '22K Gold Necklace · TAG-10432', piece);
   assert.match(text, /Item Name: 22K Gold Necklace/);
   assert.match(text, /Item Code: TAG-10432/);
-  assert.match(text, /Final MRP: ₹71,294/);
+  assert.match(text, /Grand Total: ₹71,294/);
   const html = estimateHtml(b, { title: 'x', piece });
   assert.ok(html.includes('TAG-10432'), 'code in the PDF');
   // A scan whose tag matched nothing still prints its figures, and no rows
@@ -119,14 +124,43 @@ test('a single scan names its tag in the text and the PDF', () => {
   assert.ok(!estimateHtml(b, { title: 'x' }).includes('Item Code'));
 });
 
-test('a discount: its own row under the charges, and the Final MRP is net of it', () => {
+test('a discount: its own row under the tax, and the Grand Total is net of it', () => {
   const b = withDiscount(estimateBreakdown([line('gold-base-metal', 40000), line('labour-charge', 4000)]), 500);
   assert.equal(b.discount, 500);
+  assert.equal(b.subTotal, 44000);
   assert.equal(b.total, 43500);
   const rows = estimateRows(b);
-  assert.deepEqual(rows[rows.length - 1], { label: 'Discount', value: '− ₹500' });
-  assert.ok(estimateText(b, 'LR110785').includes('Discount: − ₹500\nFinal MRP: ₹43,500'));
+  assert.deepEqual(rows.slice(-3), [
+    { label: 'Sub Total', value: '₹44,000' },
+    { label: 'Tax', value: '₹0' },
+    { label: 'Discount', value: '− ₹500' },
+  ]);
+  assert.ok(estimateText(b, 'LR110785').includes('Discount: − ₹500\nGrand Total: ₹43,500'));
   assert.match(estimateHtml(b, { title: 'LR110785' }), /<td>Discount<\/td><td class="v">− ₹500<\/td>/);
+});
+
+test('the tax the shop ticked is its own row, and the Grand Total carries it', () => {
+  // The owner's case 4: 1,60,000 of charges, 4,800 of tax, 800 off.
+  const charges = estimateBreakdown([
+    line('gold-base-metal', 100000), line('stone-diamond-0', 50000), line('labour-charge', 10000),
+  ]);
+  const b = withDiscount(charges, 800, 4800);
+  assert.equal(b.subTotal, 160000);
+  assert.equal(b.tax, 4800);
+  assert.equal(b.discount, 800);
+  assert.equal(b.total, 164000);
+  assert.deepEqual(estimateRows(b).slice(-3), [
+    { label: 'Sub Total', value: '₹1,60,000' },
+    { label: 'Tax', value: '₹4,800' },
+    { label: 'Discount', value: '− ₹800' },
+  ]);
+  assert.match(estimateText(b, 'TAG-1'), /Grand Total: ₹1,64,000/);
+
+  // Neither stacks: applying again replaces what was there.
+  const again = withDiscount(b, 0, 0);
+  assert.equal(again.tax, 0);
+  assert.equal(again.discount, 0);
+  assert.equal(again.total, 160000);
 });
 
 test('a discount is replaced, never stacked, and cannot go below nothing', () => {

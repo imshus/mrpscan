@@ -117,6 +117,13 @@ export default function ScanResultsScreen() {
   useEffect(() => {
     setPreviewDiscount(appliedDiscount);
   }, [appliedDiscount, setPreviewDiscount]);
+  // So does the tax: ticked, the estimate prints these rupees and the bill
+  // adds the same on top; unticked, the GST invoice takes the tax back out
+  // of this MRP instead of adding it on (owner, 5 Dec 2026).
+  const setPreviewTax = useScannerStore((state) => state.setPreviewTax);
+  useEffect(() => {
+    setPreviewTax(taxOn, taxAmount, taxPercent);
+  }, [taxOn, taxAmount, taxPercent, setPreviewTax]);
   const snapshotChargeItems = isFromWishlist ? activeScanData.otherChargesItems : undefined;
   const snapshotChargeRemarks = isFromWishlist ? activeScanData.otherChargesRemarks : undefined;
   useEffect(() => {
