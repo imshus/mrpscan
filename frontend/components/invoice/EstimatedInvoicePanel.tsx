@@ -20,6 +20,7 @@ import {
   rupees,
   withDiscount,
 } from '@/utils/estimateBreakdown';
+import { apiRecordEstimate } from '@/utils/historyApi';
 import type { InvoiceLineItemRow } from '@/utils/moneyMath';
 
 interface EstimatedInvoicePanelProps {
@@ -54,6 +55,8 @@ interface EstimatedInvoicePanelProps {
    * and the bill works the tax back out of this price instead.
    */
   tax?: number;
+  /** The scan the estimate is of, for History -> Estimates; none for a cart. */
+  scanId?: string;
 }
 
 function safeFileName(text: string): string {
@@ -74,6 +77,7 @@ export function EstimatedInvoicePanel({
   item,
   discount = 0,
   tax = 0,
+  scanId,
 }: EstimatedInvoicePanelProps) {
   const breakdown = useMemo(
     () => withDiscount(estimateBreakdown(rows), discount, tax),
@@ -115,11 +119,32 @@ export function EstimatedInvoicePanel({
     return target;
   };
 
+  // Sent out (shared, saved, emailed or printed): History -> Estimates gets
+  // a line, once per estimate however many ways it goes (owner, 5 Dec 2026).
+  const recordSent = () => {
+    const pieceList = isCart
+      ? cartPieces.map((piece) => ({ itemName: piece.name, tagCode: piece.code, mrp: piece.breakdown.total }))
+      : undefined;
+    const keyBase = isCart
+      ? pieceList?.map((piece) => piece.tagCode || piece.itemName).join(',')
+      : scanId || item?.code || title;
+    void apiRecordEstimate({
+      estimateKey: `${keyBase}:${breakdown.total}`.slice(0, 200),
+      total: breakdown.total,
+      scanId: isCart ? undefined : scanId,
+      itemName: isCart ? undefined : item?.name || title,
+      tagCode: isCart ? undefined : item?.code,
+      breakdown,
+      pieces: pieceList,
+    });
+  };
+
   const run = async (action: InvoiceAction, work: () => Promise<void>) => {
     if (!guard() || busy) return;
     setBusy(action);
     try {
       await work();
+      recordSent();
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
       if (!/cancel/i.test(message)) Alert.alert('Error', message || 'Something went wrong. Please try again.');

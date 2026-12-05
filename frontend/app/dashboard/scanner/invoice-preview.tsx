@@ -198,6 +198,7 @@ export default function InvoicePreviewScreen() {
           item={isCart ? undefined : estimateItem}
           discount={isCart ? 0 : previewDiscount}
           tax={isCart ? 0 : previewTaxAmount}
+          scanId={isCart ? undefined : scanId || undefined}
         />
       )}
 

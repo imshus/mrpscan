@@ -58,6 +58,38 @@ export interface CheckoutHistoryEntry {
   createdAt: string;
 }
 
+/** One Estimated Invoice sent out, as GET /history/estimates lists it. */
+export interface EstimateHistoryEntry {
+  id: string;
+  /** The scan it was priced from; '' for a cart. */
+  scanId: string;
+  itemName: string;
+  tagCode: string;
+  pieceCount: number;
+  total: number;
+  createdAt: string;
+}
+
+/** The card's figures as the estimate showed them, in whole rupees. */
+export interface EstimateFigures {
+  gold: number;
+  diamond: number;
+  colorstone: number;
+  labour: number;
+  wastage: number;
+  otherCharges: number;
+  subTotal: number;
+  tax: number;
+  discount: number;
+  total: number;
+}
+
+/** GET /history/estimates/:id — the estimate with its figures, and a cart's pieces. */
+export interface EstimateHistoryDetail extends EstimateHistoryEntry {
+  breakdown: EstimateFigures | null;
+  pieces: { itemName: string; tagCode: string; mrp: number }[] | null;
+}
+
 export interface HistoryPage<T> {
   items: T[];
   /** The cursor for the next page; null when this was the last. */
@@ -109,4 +141,33 @@ export function apiFetchScanHistoryItem(scanId: string, signal?: AbortSignal): P
 /** GET /history/wishlist/:id */
 export function apiFetchWishlistHistoryItem(id: string, signal?: AbortSignal): Promise<WishlistHistoryDetail | null> {
   return fetchHistoryItem(`/history/wishlist/${encodeURIComponent(id)}`, signal);
+}
+
+/** GET /history/estimates?limit&before — the Estimated Invoices sent out. */
+export const apiFetchEstimateHistoryPage: HistoryPageFetcher<EstimateHistoryEntry> = (before, signal) =>
+  fetchHistoryPage('/history/estimates', before, signal);
+
+/** GET /history/estimates/:id */
+export function apiFetchEstimateHistoryItem(id: string, signal?: AbortSignal): Promise<EstimateHistoryDetail | null> {
+  return fetchHistoryItem(`/history/estimates/${encodeURIComponent(id)}`, signal);
+}
+
+/**
+ * POST /history/estimates — records an Estimated Invoice just sent out, for
+ * History -> Estimates. Best effort: a failure never stops the share.
+ */
+export async function apiRecordEstimate(body: {
+  estimateKey: string;
+  total: number;
+  scanId?: string;
+  itemName?: string;
+  tagCode?: string;
+  breakdown?: EstimateFigures;
+  pieces?: { itemName: string; tagCode: string; mrp: number }[];
+}): Promise<void> {
+  try {
+    await apiRequest('/history/estimates', { method: 'POST', body, timeoutMs: 8000 });
+  } catch {
+    // Not recorded this time; the estimate itself already went out.
+  }
 }

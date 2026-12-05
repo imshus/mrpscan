@@ -22,28 +22,31 @@ import { useSettingsAccess } from '@/hooks/useSettingsAccess';
 import type { EmployeePermissionKey } from '@/types/employee';
 import {
   apiFetchCheckoutHistoryPage,
+  apiFetchEstimateHistoryPage,
   apiFetchScanHistoryPage,
   apiFetchWishlistHistoryPage,
   type HistoryPageFetcher,
 } from '@/utils/historyApi';
 import { buildHistorySearchRows, filterHistorySearch, type HistorySearchRow } from '@/utils/historySearch';
 
-type SectionId = 'scans' | 'wishlist' | 'checkouts';
+type SectionId = 'scans' | 'wishlist' | 'estimates' | 'checkouts';
 
 /** Each row, and the permission an employee needs for it. */
 const SECTIONS: { id: SectionId; title: string; route: string; permission: EmployeePermissionKey }[] = [
   { id: 'scans', title: 'Tag scan history', route: '/dashboard/history/scans', permission: 'history_tag' },
   { id: 'wishlist', title: 'Wishlist history', route: '/dashboard/history/wishlist', permission: 'history_wishlist' },
+  { id: 'estimates', title: 'Estimates', route: '/dashboard/history/estimates', permission: 'history_estimate' },
   { id: 'checkouts', title: 'Cart History', route: '/dashboard/history/checkouts', permission: 'history_cart' },
 ];
 
 const FETCHERS: Record<SectionId, HistoryPageFetcher<unknown>> = {
   scans: apiFetchScanHistoryPage,
   wishlist: apiFetchWishlistHistoryPage,
+  estimates: apiFetchEstimateHistoryPage,
   checkouts: apiFetchCheckoutHistoryPage,
 };
 
-/** Pages of each list the search reads (30 entries a page): the last 90 of each. */
+/** Pages of each list the search reads (30 entries a page): the last 90 of each list. */
 const SEARCH_PAGES = 3;
 
 async function readList(fetchPage: HistoryPageFetcher<unknown>, signal: AbortSignal): Promise<unknown[]> {
@@ -60,7 +63,8 @@ async function readList(fetchPage: HistoryPageFetcher<unknown>, signal: AbortSig
 
 /**
  * History, from Settings: a search bar over numbered rows — the tags scanned
- * at the counter, what went on the wishlist, and the carts billed. Each row
+ * at the counter, what went on the wishlist, the estimates sent out, and the
+ * carts billed. Each row
  * opens its list on a page of its own (app/dashboard/history/). Tapping the
  * search bar turns the page into one list of all three, newest first, each
  * row saying which list it is from; typing filters it (owner, 5 Dec 2026).
@@ -95,8 +99,13 @@ export default function HistoryScreen() {
       const allowed = new Set(sections.map((section) => section.id));
       const read = (id: SectionId) =>
         allowed.has(id) ? readList(FETCHERS[id], controller.signal) : Promise.resolve([]);
-      const [scans, wishlist, checkouts] = await Promise.all([read('scans'), read('wishlist'), read('checkouts')]);
-      setRows(buildHistorySearchRows({ scans, wishlist, checkouts }));
+      const [scans, wishlist, estimates, checkouts] = await Promise.all([
+        read('scans'),
+        read('wishlist'),
+        read('estimates'),
+        read('checkouts'),
+      ]);
+      setRows(buildHistorySearchRows({ scans, wishlist, estimates, checkouts }));
     } catch {
       if (!controller.signal.aborted) setLoadFailed(true);
     } finally {
@@ -123,6 +132,8 @@ export default function HistoryScreen() {
       router.push({ pathname: '/dashboard/history/scans/[scanId]', params: { scanId: entry.id } } as unknown as Href);
     } else if (entry.kind === 'wishlist') {
       router.push({ pathname: '/dashboard/history/wishlist/[id]', params: { id: entry.id } } as unknown as Href);
+    } else if (entry.kind === 'estimate') {
+      router.push({ pathname: '/dashboard/history/estimates/[id]', params: { id: entry.id } } as unknown as Href);
     } else {
       router.push({ pathname: '/dashboard/cart', params: { invoiceId: entry.id } } as unknown as Href);
     }

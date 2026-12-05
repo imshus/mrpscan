@@ -2,14 +2,15 @@
  * Settings → History's search, as plain logic with no imports (node loads
  * this very file in utils/__tests__/historySearch.test.mjs).
  *
- * Every list the shop may open — tags scanned, wishlist adds, carts billed —
+ * Every list the shop may open — tags scanned, wishlist adds, estimates sent,
+ * carts billed —
  * goes into one list, newest first. Each row names what it is ("20K Gold
  * Earrings", "Cart · 2 items"), which list it came from ("Tag history"), and
  * when ("2 Dec, 12:45 pm"). Typing keeps the rows whose name, tag code,
  * invoice number or pieces hold every word typed (owner, 5 Dec 2026).
  */
 
-export type HistorySearchKind = 'scan' | 'wishlist' | 'cart';
+export type HistorySearchKind = 'scan' | 'wishlist' | 'estimate' | 'cart';
 
 export interface HistorySearchRow {
   key: string;
@@ -30,6 +31,7 @@ export interface HistorySearchRow {
 export const HISTORY_SEARCH_LABELS: Record<HistorySearchKind, string> = {
   scan: 'Tag history',
   wishlist: 'Wishlist history',
+  estimate: 'Estimates',
   cart: 'Cart History',
 };
 
@@ -83,6 +85,7 @@ function row(kind: HistorySearchKind, key: string, id: string, title: string, at
 export function buildHistorySearchRows(lists: {
   scans?: readonly unknown[];
   wishlist?: readonly unknown[];
+  estimates?: readonly unknown[];
   checkouts?: readonly unknown[];
 }): HistorySearchRow[] {
   const rows: HistorySearchRow[] = [];
@@ -103,6 +106,16 @@ export function buildHistorySearchRows(lists: {
     rows.push(row('wishlist', id, id, text(item, 'itemName') || 'Wishlist item', timeOf(item.createdAt), [
       text(item, 'tagCode'),
     ]));
+  }
+
+  for (const raw of lists.estimates ?? []) {
+    const item = asRecord(raw);
+    const id = item ? text(item, 'id') : '';
+    if (!item || !id) continue;
+    const count = Number(item.pieceCount);
+    const isCart = !text(item, 'scanId') && Number.isInteger(count) && count > 1;
+    const title = isCart ? `Cart · ${count} items` : text(item, 'itemName') || 'Estimate';
+    rows.push(row('estimate', id, id, title, timeOf(item.createdAt), [text(item, 'tagCode')]));
   }
 
   for (const raw of lists.checkouts ?? []) {
