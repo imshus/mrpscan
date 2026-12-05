@@ -47,9 +47,9 @@ export function AddDataMenu({ options, onAdd }: AddDataMenuProps) {
         {/* The dropdown sign at the right end: down while closed, up while open. */}
         <View style={styles.chevron}>
           {open ? (
-            <ChevronUp size={18} color={Colors.primaryDark} strokeWidth={2.6} />
+            <ChevronUp size={26} color={Colors.primaryDark} strokeWidth={3} />
           ) : (
-            <ChevronDown size={18} color={Colors.primaryDark} strokeWidth={2.6} />
+            <ChevronDown size={26} color={Colors.primaryDark} strokeWidth={3} />
           )}
         </View>
       </Pressable>
