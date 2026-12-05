@@ -25,7 +25,7 @@ import { classifyLoginFailure, EMPLOYEE_MPIN_NOT_SET_MESSAGE } from '@/utils/log
 import { KeyboardAwareScrollView } from '@/components/ui/KeyboardAwareScrollView';
 
 /** Seconds before a code can be sent again, as the mockup counts them. */
-const RESEND_AFTER_SECONDS = 30;
+const RESEND_AFTER_SECONDS = 60;
 
 /** Ten digits, however the number was typed or pasted. */
 function toPhone(raw: string): string {

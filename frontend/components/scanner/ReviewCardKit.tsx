@@ -9,7 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { ChevronDown, ChevronLeft } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, X } from 'lucide-react-native';
 
 import { GradientView } from '@/components/ui/GradientView';
 import { Colors, Gradients, Radius } from '@/constants/theme';
@@ -152,6 +152,8 @@ export type MetalTileTone = 'gold' | 'diamond' | 'labour' | 'wastage' | 'plain';
 interface MetalTileProps {
   title?: string;
   tone?: MetalTileTone;
+  /** Given, an × at the title's right removes the tile (a section added with Add Data). */
+  onRemove?: () => void;
   children: ReactNode;
 }
 
@@ -163,11 +165,26 @@ const TILE_TONES: Record<MetalTileTone, { bg: string; border: string; title: str
   plain: { bg: Colors.white, border: Colors.border, title: Colors.textPrimary },
 };
 
-export function MetalTile({ title, tone = 'plain', children }: MetalTileProps) {
+export function MetalTile({ title, tone = 'plain', onRemove, children }: MetalTileProps) {
   const toneStyle = TILE_TONES[tone];
   return (
     <View style={[styles.metalTile, { backgroundColor: toneStyle.bg, borderColor: toneStyle.border }]}>
-      {title ? <Text style={[styles.metalTileTitle, { color: toneStyle.title }]}>{title}</Text> : null}
+      {title && onRemove ? (
+        <View style={styles.metalTileHead}>
+          <Text style={[styles.metalTileTitle, styles.metalTileTitleInRow, { color: toneStyle.title }]}>{title}</Text>
+          <Pressable
+            onPress={onRemove}
+            hitSlop={10}
+            style={styles.metalTileRemove}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${title}`}
+          >
+            <X size={13} color={Colors.textSecondary} strokeWidth={2.6} />
+          </Pressable>
+        </View>
+      ) : title ? (
+        <Text style={[styles.metalTileTitle, { color: toneStyle.title }]}>{title}</Text>
+      ) : null}
       {children}
     </View>
   );
@@ -519,6 +536,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     marginBottom: 10,
+  },
+  metalTileHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  metalTileTitleInRow: { marginBottom: 0 },
+  metalTileRemove: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(21, 18, 13, 0.08)',
   },
   metalGrid: {
     flexDirection: 'row',

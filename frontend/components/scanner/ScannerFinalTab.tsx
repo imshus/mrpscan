@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 
@@ -28,6 +28,7 @@ import { DEFAULT_WASTAGE_WEIGHT_BASIS } from '@/constants/wastage';
 import { resolveScannedKarat } from '@/utils/formulaUtils';
 import { formatIndianCurrency } from '@/utils/scanPriceCalculation';
 import { OtherChargesSection } from '@/components/scanner/OtherChargesSection';
+import { AddDataMenu, type AddDataKey } from '@/components/scanner/AddDataMenu';
 
 interface ScannerFinalTabProps {
   scanData: ScanItemData;
@@ -75,6 +76,10 @@ interface ScannerFinalTabProps {
   clubColorstones?: boolean;
   onToggleClubDiamonds?: (enabled: boolean) => void;
   onToggleClubColorstones?: (enabled: boolean) => void;
+  /** Add Data: an empty diamond or colour stone tile for the shop to fill in. */
+  onAddStone?: (stoneType: 'diamond' | 'colorstone') => void;
+  /** The × on a stone tile: takes that stone off the card. */
+  onRemoveStone?: (stoneType: 'diamond' | 'colorstone', sourceIndex: number) => void;
 }
 
 /** Below this reader confidence a scanned field is marked for the user to check. */
@@ -108,7 +113,34 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
   clubColorstones = false,
   onToggleClubDiamonds,
   onToggleClubColorstones,
+  onAddStone,
+  onRemoveStone,
 }: ScannerFinalTabProps) {
+  // Add Data (owner, 5 Dec 2026): on the review, Labour and Wastage show
+  // when the tag or the shop's codes gave them something, or once added from
+  // the list; a needed labour rate still shows them when Generate is refused.
+  const [addedLabour, setAddedLabour] = useState(false);
+  const [addedWastage, setAddedWastage] = useState(false);
+  const hasLabour =
+    !editable ||
+    addedLabour ||
+    highlightMissingStones ||
+    Boolean(String(scanData.labourChargeAmount ?? '').trim()) ||
+    Boolean(scanData.labourCode) ||
+    pricing.labourAmount > 0;
+  const hasWastage =
+    !editable ||
+    addedWastage ||
+    (pricing.wastagePercent ?? 0) > 0 ||
+    Boolean(String(scanData.wastagePercent ?? '').trim()) ||
+    Boolean(scanData.wastageCode);
+  const handleAddData = (key: AddDataKey) => {
+    if (key === 'diamond') onAddStone?.('diamond');
+    else if (key === 'colorstone') onAddStone?.('colorstone');
+    else if (key === 'labour') setAddedLabour(true);
+    else if (key === 'wastage') setAddedWastage(true);
+  };
+
   // Derived, not state. The card mounts before the analysis lands and no
   // longer remounts on the result, so a mount-time copy of the karat kept
   // showing 14K after the tag's karat had arrived, while the price (which
@@ -318,6 +350,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
               shapeOptions={diamondShapeOptions}
               attention={diamondAttention[idx]}
               editable
+              onRemove={onRemoveStone ? () => onRemoveStone('diamond', block.index) : undefined}
               onChange={onStoneEntryChange}
               onRateErrorChange={onRateErrorChange}
             />
@@ -354,6 +387,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
               values={block.entry}
               attention={colorstoneAttention[idx]}
               editable
+              onRemove={onRemoveStone ? () => onRemoveStone('colorstone', block.index) : undefined}
               onChange={onStoneEntryChange}
               onRateErrorChange={onRateErrorChange}
             />
@@ -363,7 +397,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
         <StoneTypeSequence rows={pricing.stoneRows} />
       )}
 
-      {editable ? (
+      {editable && !hasLabour ? null : editable ? (
         <View
           onLayout={(event) => onSectionLayout?.('labour', event.nativeEvent.layout.y)}
         >
@@ -394,6 +428,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
 
       {/* Under labour, as the design orders them: the two charges on top of
           the metal, then anything the shop adds by hand. */}
+      {hasWastage ? (
       <WastageSection
         // Only a Masters -> Wastage code the tag matched: the item code
         // belongs on Item Code and is never shown here.
@@ -422,6 +457,7 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
         }
         onWeightBasisChange={(basis) => onFieldChange?.('wastageWeightBasis', basis)}
       />
+      ) : null}
 
       {editable ? (
         <OtherChargesSection
@@ -441,6 +477,19 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
           ))}
           <FinRow label="Other Charges Total" value={pricing.otherChargesDisplay} amount />
         </MetalTile>
+      ) : null}
+
+      {editable ? (
+        <AddDataMenu
+          options={[
+            { key: 'gold', label: 'Add Gold', present: true },
+            { key: 'diamond', label: 'Add Diamond', present: diamonds.length > 0, repeatable: true },
+            { key: 'colorstone', label: 'Add Color Stone', present: colorstones.length > 0, repeatable: true },
+            { key: 'labour', label: 'Add Labour', present: hasLabour },
+            { key: 'wastage', label: 'Add Wastage', present: hasWastage },
+          ]}
+          onAdd={handleAddData}
+        />
       ) : null}
 
       {taxAndDiscount}

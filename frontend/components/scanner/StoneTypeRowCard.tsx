@@ -51,6 +51,8 @@ interface StoneTypeRowCardProps {
    * on its own.
    */
   missing?: boolean;
+  /** Given, the tile shows an × that removes it from the card. */
+  onRemove?: () => void;
   // The row binds its own indices so the parent can hand every row the same
   // callback instance instead of a fresh closure per render, which is what
   // lets React.memo skip rows that did not change.
@@ -96,6 +98,7 @@ export const StoneTypeRowCard = memo(function StoneTypeRowCard({
   onChange,
   onRateErrorChange,
   shapeOptions,
+  onRemove,
 }: StoneTypeRowCardProps) {
   const labels = STONE_LABELS[stoneType];
   const emitChange = useCallback(
@@ -177,7 +180,7 @@ export const StoneTypeRowCard = memo(function StoneTypeRowCard({
 
 
   return (
-    <MetalTile title={title} tone={stoneType === 'diamond' ? 'diamond' : 'plain'}>
+    <MetalTile title={title} tone={stoneType === 'diamond' ? 'diamond' : 'plain'} onRemove={onRemove}>
       <MetalGrid>
         {/* A diamond shows the four the design gives it — weight, rate, packet
             code, amount — and a colorstone three — weight, rate, amount — and

@@ -30,7 +30,7 @@ import {
 } from '@/utils/employeeCredentials';
 
 /** Another code may be asked for this long after the last one was texted. */
-const RESEND_AFTER_SECONDS = 30;
+const RESEND_AFTER_SECONDS = 60;
 
 const secondsUntilResend = (sentAt: number | undefined): number =>
   sentAt ? Math.max(0, RESEND_AFTER_SECONDS - Math.floor((Date.now() - sentAt) / 1000)) : 0;

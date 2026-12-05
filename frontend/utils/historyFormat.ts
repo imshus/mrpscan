@@ -208,6 +208,29 @@ export function checkoutPageRow(raw: unknown, now: Date = new Date()): HistoryPa
 }
 
 /**
+ * An estimate sent out (GET /history/estimates): its piece's name (or
+ * "Cart · 2 items"), the tag code and when, and the Grand Total it quoted;
+ * opening its own id.
+ */
+export function estimatePageRow(raw: unknown, now: Date = new Date()): HistoryPageRow | null {
+  const item = asRecord(raw);
+  if (!item) return null;
+  const id = readString(item, 'id');
+  if (!id) return null;
+  const count = Number(item.pieceCount);
+  const isCart = !readString(item, 'scanId') && Number.isInteger(count) && count > 1;
+  const title = isCart ? `Cart · ${count} items` : readString(item, 'itemName') || 'Estimate';
+  const when = formatHistoryWhen(item.createdAt, now);
+  return {
+    key: id,
+    id,
+    title,
+    sub: [readString(item, 'tagCode'), when].filter(Boolean).join(' · '),
+    price: formatHistoryPrice(item.total),
+  };
+}
+
+/**
  * The next page under the rows already shown: every entry the page carries
  * that can be read, and none shown already — an entry written while the list
  * was open can push one from the end of a page onto the start of the next.

@@ -614,9 +614,14 @@ export default function SubscriptionManagerScreen() {
                 <View style={styles.actionCard}>
                   <Text style={styles.cardTitle}>Application License</Text>
                   <Text style={styles.cardHelper}>One-time purchase, includes bonus scan credits</Text>
-                  <Text style={[styles.quickAmountTitle, { marginTop: 8 }]}>
-                    {applePriceFor(APPLE_LICENCE_SKU, appleLicencePrice)}
-                  </Text>
+                  {/* "(Including GST)" beside the price, at the owner's asking
+                      (5 Dec 2026): the App Store price already holds the tax. */}
+                  <View style={styles.applePriceRow}>
+                    <Text style={styles.quickAmountTitle}>
+                      {applePriceFor(APPLE_LICENCE_SKU, appleLicencePrice)}
+                    </Text>
+                    <Text style={styles.applePriceNote}>(Including GST)</Text>
+                  </View>
                   <Pressable
                     disabled={busyAction !== null}
                     onPress={handleAppleLicence}
@@ -945,6 +950,18 @@ const styles = StyleSheet.create({
   },
   quickAmountSubtleSelected: {
     color: '#4A5E53',
+  },
+  applePriceRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  applePriceNote: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textSecondary,
   },
   quickAmountTitle: {
     fontSize: 20,

@@ -42,6 +42,7 @@ import {
 } from '@/utils/formulaUtils';
 
 import {
+  createEmptyStoneEntry,
   parseStoneArraysFromStructuredData,
   resolveStoneEntryArrays,
   sumStoneWeights,
@@ -513,6 +514,28 @@ export function ReviewScannedResultsModal({
     colorstoneEntriesRef.current = colorstoneEntries;
   }, [colorstoneEntries]);
 
+  // Add Data (owner, 5 Dec 2026): empty stone tiles the shop asked for, shown
+  // after the stones the tag gave. They are held here until a value is typed
+  // in — an empty stone is dropped from the reading, so it would vanish —
+  // and then join the stones like any other.
+  const [pendingStones, setPendingStones] = useState({ diamond: 0, colorstone: 0 });
+  const pendingStonesRef = useRef(pendingStones);
+  pendingStonesRef.current = pendingStones;
+  const shownDiamonds = useMemo(
+    () => [...diamondEntries, ...Array.from({ length: pendingStones.diamond }, () => createEmptyStoneEntry('diamond'))],
+    [diamondEntries, pendingStones.diamond],
+  );
+  const shownColorstones = useMemo(
+    () => [
+      ...colorstoneEntries,
+      ...Array.from({ length: pendingStones.colorstone }, () => createEmptyStoneEntry('colorstone')),
+    ],
+    [colorstoneEntries, pendingStones.colorstone],
+  );
+  const handleAddStone = useCallback((stoneType: 'diamond' | 'colorstone') => {
+    setPendingStones((prev) => ({ ...prev, [stoneType]: prev[stoneType] + 1 }));
+  }, []);
+
   const handleStoneEntryChange = useCallback(
     (
       stoneType: 'diamond' | 'colorstone',
@@ -521,6 +544,24 @@ export function ReviewScannedResultsModal({
       fromUser = true,
     ) => {
       if (fromUser) onStoneFieldEdited?.(stoneType, sourceIndex, Object.keys(values));
+      // A tile added with Add Data, getting its first value: it becomes a
+      // stone of the card from here on.
+      const held = stoneType === 'diamond' ? diamondEntriesRef.current : colorstoneEntriesRef.current;
+      if (sourceIndex >= held.length) {
+        if (pendingStonesRef.current[stoneType] <= 0) return;
+        const appended = [...held, { ...createEmptyStoneEntry(stoneType), ...values }];
+        setPendingStones((prev) => ({ ...prev, [stoneType]: Math.max(0, prev[stoneType] - 1) }));
+        if (stoneType === 'diamond') {
+          diamondEntriesRef.current = appended;
+          setDiamondEntries(appended);
+          onStoneEntriesChange(appended, colorstoneEntriesRef.current);
+        } else {
+          colorstoneEntriesRef.current = appended;
+          setColorstoneEntries(appended);
+          onStoneEntriesChange(diamondEntriesRef.current, appended);
+        }
+        return;
+      }
       if (stoneType === 'diamond') {
         const nextDiamonds = updateStoneEntryAtIndex(
           diamondEntriesRef.current,
@@ -543,6 +584,30 @@ export function ReviewScannedResultsModal({
       onStoneEntriesChange(diamondEntriesRef.current, nextColorstones);
     },
     [onStoneEntriesChange, onStoneFieldEdited],
+  );
+
+  // The × on a stone tile: an added, still-empty one simply goes; a stone of
+  // the card is taken off it, and the price follows.
+  const handleRemoveStone = useCallback(
+    (stoneType: 'diamond' | 'colorstone', sourceIndex: number) => {
+      const held = stoneType === 'diamond' ? diamondEntriesRef.current : colorstoneEntriesRef.current;
+      if (sourceIndex >= held.length) {
+        setPendingStones((prev) => ({ ...prev, [stoneType]: Math.max(0, prev[stoneType] - 1) }));
+        return;
+      }
+      const remaining = held.filter((_, index) => index !== sourceIndex);
+      setRateErrors({});
+      if (stoneType === 'diamond') {
+        diamondEntriesRef.current = remaining;
+        setDiamondEntries(remaining);
+        onStoneEntriesChange(remaining, colorstoneEntriesRef.current);
+      } else {
+        colorstoneEntriesRef.current = remaining;
+        setColorstoneEntries(remaining);
+        onStoneEntriesChange(diamondEntriesRef.current, remaining);
+      }
+    },
+    [onStoneEntriesChange],
   );
 
   const handleStoneRateErrorChange = useCallback((sequenceIndex: number, hasError: boolean) => {
@@ -603,7 +668,7 @@ export function ReviewScannedResultsModal({
             <Text style={styles.itemTileLabel}>Item Code</Text>
             <View style={styles.itemTileValueRow}>
               <Text style={[styles.itemTileValue, styles.itemTileValueGrow]} numberOfLines={1}>
-                {/* Only a code matched in Masters -> Item Code; none, a dash. */}
+                {/* The matched Masters code, else the tag's own number; a dash only when neither. */}
                 {itemIdentity.number || '—'}
               </Text>
               <ChevronDown size={14} color={Colors.textMuted} />
@@ -640,8 +705,8 @@ export function ReviewScannedResultsModal({
         <ScannerFinalTab
           scanData={scanData}
           structuredData={structuredData}
-          diamonds={diamondEntries}
-          colorstones={colorstoneEntries}
+          diamonds={shownDiamonds}
+          colorstones={shownColorstones}
           jewelleryType={jewelleryType}
           pricing={pricing}
           goldRates={goldRates}
@@ -658,6 +723,8 @@ export function ReviewScannedResultsModal({
           onSectionLayout={handleSectionLayout}
           onToggleClubDiamonds={toggleDiamondClubbing}
           onToggleClubColorstones={toggleColorstoneClubbing}
+          onAddStone={handleAddStone}
+          onRemoveStone={handleRemoveStone}
           onFieldChange={handleUserFieldChange}
           onStoneEntryChange={handleStoneEntryChange}
           onRateErrorChange={handleStoneRateErrorChange}

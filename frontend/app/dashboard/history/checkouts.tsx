@@ -20,7 +20,7 @@ export default function CheckoutHistoryScreen() {
 
   return (
     <HistoryListScreen
-      title="Checkout history"
+      title="Cart History"
       fetchPage={apiFetchCheckoutHistoryPage}
       toRow={checkoutPageRow}
       onOpen={open}

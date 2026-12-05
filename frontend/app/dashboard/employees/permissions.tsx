@@ -22,6 +22,7 @@ import { Colors, Gradients, Radius, Spacing } from '@/constants/theme';
 import { transferForPhone, useEmployeeDraftStore, verifiedPhoneToken } from '@/store/employeeDraftStore';
 import { useEmployeeStore } from '@/store/employeeStore';
 import type { EmployeePermissionKey } from '@/types/employee';
+import { useEmployeeNoticeStore } from '@/store/employeeNoticeStore';
 import {
   createEmployeeWithMpin,
   EMPLOYEE_ERROR_CODES,
@@ -231,6 +232,8 @@ export default function EmployeePermissionsScreen() {
 
       // The MPIN goes with the draft: nothing of it outlives the create.
       resetDraft();
+      // Employee Management says so once it is back on screen.
+      useEmployeeNoticeStore.getState().markCreated();
       router.dismissTo('/dashboard/employees' as Href);
     } finally {
       setSaving(false);
