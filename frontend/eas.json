@@ -34,6 +34,13 @@
         "EXPO_PUBLIC_USE_RN_FETCH": "1"
       }
     },
+    "preview-cli": {
+      "extends": "preview",
+      "android": {
+        "buildType": "apk",
+        "credentialsSource": "local"
+      }
+    },
     "production": {
       "android": {
         "buildType": "app-bundle"
