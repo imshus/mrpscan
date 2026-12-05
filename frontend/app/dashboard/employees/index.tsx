@@ -13,6 +13,8 @@ import { useSettingsAccess } from '@/hooks/useSettingsAccess';
 import { loadEmployeeIntoDraft, useEmployeeDraftStore } from '@/store/employeeDraftStore';
 import { useEmployeeStore } from '@/store/employeeStore';
 import { fetchEmployees } from '@/utils/employeeApi';
+import { EmployeeCreatedToast } from '@/components/employees/EmployeeCreatedToast';
+import { useEmployeeNoticeStore } from '@/store/employeeNoticeStore';
 
 export default function EmployeesScreen() {
   const router = useRouter();
@@ -29,6 +31,8 @@ export default function EmployeesScreen() {
   // one shows at once and refreshes underneath.
   const [loading, setLoading] = useState(() => useEmployeeStore.getState().employees.length === 0);
   const [error, setError] = useState<string | null>(null);
+  const justCreated = useEmployeeNoticeStore((s) => s.justCreated);
+  const clearNotice = useEmployeeNoticeStore((s) => s.clear);
 
   const loadEmployees = useCallback(async () => {
     setError(null);
@@ -119,6 +123,9 @@ export default function EmployeesScreen() {
       ) : null}
 
       <BottomNav />
+
+      {/* Just created on Set Permissions: said once, over the list. */}
+      {justCreated ? <EmployeeCreatedToast onClose={clearNotice} /> : null}
     </SafeAreaView>
   );
 }
