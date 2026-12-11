@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { Check, ChevronLeft } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/dashboard/BottomNav';
 import { AddBullionRow } from '@/components/settings/AddBullionRow';
 import { BullionHouseCard } from '@/components/settings/BullionHouseCard';
 import { MessagePopup } from '@/components/settings/MessagePopup';
-import { DropdownOption } from '@/components/settings/SettingsDropdown';
 import { MasterNavList } from '@/components/dashboard/masters/MasterNavList';
 import type { MasterNavItem } from '@/constants/settingsMasters';
 import {
   DEFAULT_MATRIX_VALUES,
   GOLD_MATRIX_SECTIONS,
   OPENING_MATRIX_KEYS,
+  RATE_VIEW_COLUMNS,
+  RATE_VIEW_KARATS,
+  rateViewFor,
+  rateViewKey,
   type MatrixKey,
+  type RateViewColumn,
+  type RateViewKarat,
 } from '@/constants/dashboardMatrices';
 import { Colors, Spacing } from '@/constants/theme';
 import { useRequireSettingsAccess } from '@/hooks/useSettingsAccess';
@@ -183,53 +188,45 @@ export default function DashboardMatricesScreen() {
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
-  const persistToggle = async (key: MatrixKey, nextValue: boolean, previousValue: boolean) => {
-    const nextDraft = { ...draftRef.current, [key]: nextValue };
-    savesInFlight.current += 1;
-    try {
-      await updateDashboardMatrices(nextDraft as Record<string, boolean>);
-      // The tick was drawn on the tap and stays as drawn: applying the
-      // server's echo re-rendered the whole list a beat later, which read
-      // as the check catching up on itself. Home follows the one key that
-      // changed.
-      useMatricesStore.setState((state) => ({
-        values: { ...state.values, [key]: nextValue },
-      }));
-    } catch (error) {
-      setDraft((current) => ({ ...current, [key]: previousValue }));
-      setPopup({ text: 'That change could not be saved. Please try again.', tone: 'error' });
-      console.error('Failed to update dashboard matrices', error);
-    } finally {
-      savesInFlight.current -= 1;
+  /**
+   * One cell of the Choose Gold Rate View grid. The first save writes every
+   * cell out as shown (an old record's 24K Retail and RTGS tiles included)
+   * with rate_view_v2, so from then on Home shows exactly the ticked cells.
+   */
+  const toggleCell = (karat: RateViewKarat, column: RateViewColumn) => {
+    const previous = draftRef.current;
+    const explicit = { ...previous } as DashboardMatrixValues;
+    for (const k of RATE_VIEW_KARATS) {
+      const view = rateViewFor(previous, k);
+      for (const c of RATE_VIEW_COLUMNS) explicit[rateViewKey(k, c.key)] = view[c.key];
     }
-  };
-
-  const toggleRate = useCallback((key: MatrixKey) => {
-    const previousValue = Boolean(draftRef.current[key]);
-    const nextValue = !previousValue;
+    const key = rateViewKey(karat, column);
+    const nextValue = !explicit[key];
     if (!nextValue) {
-      const othersOn = RATE_OPTIONS.some(
-        (option) => option.key !== key && Boolean(draftRef.current[option.key]),
+      const othersOn = RATE_VIEW_KARATS.some((k) =>
+        RATE_VIEW_COLUMNS.some((c) => rateViewKey(k, c.key) !== key && explicit[rateViewKey(k, c.key)]),
       );
-      // Home always shows at least one rate; the last one stays ticked.
+      // Home always shows at least one rate; the last tick stays.
       if (!othersOn) return;
     }
-    setDraft((current) => ({ ...current, [key]: nextValue }));
-    void persistToggle(key, nextValue, previousValue);
-    // persistToggle reaches the latest draft through the ref and nothing
-    // else that changes, so the handler is made once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // One handler per row, made once: a memoised row re-renders only when its
-  // own props change, and a fresh arrow on every render was a changed prop.
-  const toggleHandlers = useMemo(
-    () =>
-      Object.fromEntries(
-        RATE_OPTIONS.map((option) => [option.key, () => toggleRate(option.key)]),
-      ) as Record<MatrixKey, () => void>,
-    [toggleRate],
-  );
+    explicit[key] = nextValue;
+    explicit.rate_view_v2 = true;
+    setDraft(explicit);
+    draftRef.current = explicit;
+    savesInFlight.current += 1;
+    void updateDashboardMatrices(explicit as Record<string, boolean>)
+      .then(() => {
+        useMatricesStore.setState((state) => ({ values: { ...state.values, ...explicit } }));
+      })
+      .catch((error) => {
+        setDraft(previous);
+        setPopup({ text: 'That change could not be saved. Please try again.', tone: 'error' });
+        console.error('Failed to update the gold rate view', error);
+      })
+      .finally(() => {
+        savesInFlight.current -= 1;
+      });
+  };
 
   if (!allowed) return null;
 
@@ -339,7 +336,12 @@ Home keeps following ${following} until then.`,
         <Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
           <ChevronLeft size={20} color={Colors.textPrimary} strokeWidth={2.2} />
         </Pressable>
-        <Text style={styles.headerTitle}>{screenTitle}</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.headerTitle}>{screenTitle}</Text>
+          <Text style={styles.breadcrumb}>
+            {view === 'hub' ? 'Settings → Dashboard Settings' : `Settings → Dashboard Settings → ${screenTitle}`}
+          </Text>
+        </View>
       </View>
       {/* The keyboard-aware list alone lifts the name being typed above the
           keyboard. It used to sit inside a KeyboardAvoidingView as well,
@@ -383,17 +385,45 @@ Home keeps following ${following} until then.`,
             <Text style={styles.hint}>
               Choose which gold rates appear on your Home dashboard.
             </Text>
-            <View style={styles.optionsCard}>
-              {RATE_OPTIONS.map((option, index) => (
-                <DropdownOption
-                  key={option.key}
-                  label={option.label}
-                  selected={draft[option.key]}
-                  onPress={toggleHandlers[option.key]}
-                  mode="multi"
-                  showDivider={index < RATE_OPTIONS.length - 1}
-                />
-              ))}
+            <View style={styles.grid}>
+              <View style={[styles.gridRow, styles.gridHeadRow]}>
+                <View style={styles.gridKaratCell} />
+                {RATE_VIEW_COLUMNS.map((column) => (
+                  <View key={column.key} style={styles.gridCell}>
+                    <Text style={styles.gridHeadText}>{column.label}</Text>
+                  </View>
+                ))}
+              </View>
+              {RATE_VIEW_KARATS.map((karat, rowIndex) => {
+                const view = rateViewFor(draft, karat);
+                return (
+                  <View
+                    key={karat}
+                    style={[styles.gridRow, rowIndex === RATE_VIEW_KARATS.length - 1 && styles.gridRowLast]}
+                  >
+                    <View style={styles.gridKaratCell}>
+                      <Text style={styles.gridKaratText}>{karat.toUpperCase()}</Text>
+                    </View>
+                    {RATE_VIEW_COLUMNS.map((column) => {
+                      const checked = view[column.key];
+                      return (
+                        <Pressable
+                          key={column.key}
+                          onPress={() => toggleCell(karat, column.key)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked }}
+                          accessibilityLabel={`${karat.toUpperCase()} ${column.label}`}
+                          style={[styles.gridCell, checked && styles.gridCellOn]}
+                        >
+                          <View style={[styles.checkbox, checked && styles.checkboxOn]}>
+                            {checked ? <Check size={14} color={Colors.white} strokeWidth={3} /> : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                );
+              })}
             </View>
           </>
         ) : null}
@@ -445,6 +475,48 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.textPrimary,
   },
+  headerText: { flex: 1 },
+  breadcrumb: { fontSize: 11, fontWeight: '600', color: Colors.textMuted, marginTop: 2 },
+  grid: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    backgroundColor: Colors.white,
+    overflow: 'hidden',
+  },
+  gridRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: Colors.border },
+  gridRowLast: { borderBottomWidth: 0 },
+  gridHeadRow: { backgroundColor: Colors.backgroundAlt },
+  gridKaratCell: {
+    width: 52,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRightWidth: 1,
+    borderRightColor: Colors.border,
+  },
+  gridKaratText: { fontSize: 13, fontWeight: '800', color: Colors.textPrimary },
+  gridCell: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRightWidth: 1,
+    borderRightColor: Colors.border,
+  },
+  gridCellOn: { backgroundColor: '#FCE9E7' },
+  gridHeadText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4, color: Colors.textMuted },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: Colors.textPrimary,
+    backgroundColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: { backgroundColor: Colors.brand, borderColor: '#7A1510' },
   optionsCard: {
     borderWidth: 1,
     borderColor: Colors.border,
