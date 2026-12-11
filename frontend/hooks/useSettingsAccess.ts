@@ -1,7 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 
-import { getVisibleSettingsMenuItems, resolveCurrentEmployee, canAccessSettingsItem } from '@/utils/settingsAccess';
+import {
+  getVisibleSettingsMenuItems,
+  getVisibleSettingsSubItems,
+  resolveCurrentEmployee,
+  canAccessSettingsItem,
+} from '@/utils/settingsAccess';
 import { useAuthStore } from '@/store/authStore';
 import { useEmployeeStore } from '@/store/employeeStore';
 
@@ -23,6 +28,11 @@ export function useSettingsAccess() {
     [userRole, employee?.permissions, isSuper],
   );
 
+  const visibleSubItems = useMemo(
+    () => getVisibleSettingsSubItems(userRole, employee?.permissions, isSuper),
+    [userRole, employee?.permissions, isSuper],
+  );
+
   const canAccess = (itemId: string) =>
     canAccessSettingsItem(itemId, userRole, employee?.permissions);
 
@@ -30,6 +40,7 @@ export function useSettingsAccess() {
     userRole,
     employee,
     visibleMenuItems,
+    visibleSubItems,
     canAccessSettingsItem: canAccess,
     isOwner: userRole === 'business',
     isEmployee: userRole === 'employee',

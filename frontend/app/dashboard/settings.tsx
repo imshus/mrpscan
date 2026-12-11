@@ -1,7 +1,7 @@
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronLeft, LogOut, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, LogOut, Trash2 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/dashboard/BottomNav';
@@ -14,6 +14,7 @@ import { getBusinessProfile, formatProfileValue } from '@/utils/businessProfile'
 
 /** Per-item icon accent colors matching the mockup's settings menu. */
 const ICON_ACCENTS: Record<string, { bg: string; color: string }> = {
+  settings: { bg: Colors.metalGoldBg, color: Colors.metalGold },
   masters: { bg: Colors.diamondBg, color: Colors.diamond },
   employee: { bg: Colors.metalGoldBg, color: Colors.metalGold },
   history: { bg: Colors.metalGoldBg, color: Colors.metalGold },
@@ -126,6 +127,7 @@ export default function SettingsScreen() {
                 <View style={styles.menuTextWrap}>
                   <Text style={styles.menuTitle}>{item.title}</Text>
                 </View>
+                {item.route || item.url ? <ChevronRight size={18} color={Colors.textMuted} /> : null}
               </>
             );
 
