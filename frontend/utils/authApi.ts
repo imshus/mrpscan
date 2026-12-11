@@ -91,6 +91,8 @@ export async function verifyBusinessGst(gstNumber: string, contact: GstCheckCont
   businessName?: string;
   address?: string;
   businessType?: string;
+  stateName?: string;
+  gstStatus?: string;
   error?: string;
 }> {
   try {
@@ -114,7 +116,9 @@ export async function verifyBusinessGst(gstNumber: string, contact: GstCheckCont
     const businessName = readString(unwrapped, ['businessName', 'tradeName', 'legalName', 'name']);
     const address = readString(unwrapped, ['address', 'registeredAddress', 'principalAddress']);
     const businessType = readString(unwrapped, ['businessType', 'companyType', 'type']);
-    return { success: true, businessName, address, businessType };
+    const stateName = readString(unwrapped, ['stateName', 'state']);
+    const gstStatus = readString(unwrapped, ['gstStatus', 'status']);
+    return { success: true, businessName, address, businessType, stateName, gstStatus };
   } catch (error) {
     return {
       success: false,

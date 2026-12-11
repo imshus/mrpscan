@@ -44,6 +44,7 @@ export default function DashboardLayout() {
     <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="settings" />
+      <Stack.Screen name="app-settings" />
       <Stack.Screen name="business-profile" options={{ headerShown: false }} />
       <Stack.Screen name="dashboard-matrices" />
       <Stack.Screen name="market-rates" />

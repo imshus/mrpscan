@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   LogOut,
   PlayCircle,
+  Settings,
   ShieldCheck,
   Sigma,
   Trash2,
@@ -34,7 +35,12 @@ export interface SettingsMenuItem {
   isDeleteAccount?: boolean;
 }
 
-export const SETTINGS_MENU_ITEMS: SettingsMenuItem[] = [
+/**
+ * What the profile menu's Settings tile opens (app/dashboard/app-settings.tsx),
+ * at the shop's asking (Dec 2026): Dashboard Settings, Masters and Employee
+ * moved off the main menu into it.
+ */
+export const SETTINGS_SUB_ITEMS: SettingsMenuItem[] = [
   {
     id: 'matrices',
     title: 'Dashboard Settings',
@@ -52,9 +58,18 @@ export const SETTINGS_MENU_ITEMS: SettingsMenuItem[] = [
   // at /dashboard/rate-control; re-add an entry here to surface it again.
   {
     id: 'employee',
-    title: 'Employee Manager',
+    title: 'Employee',
     icon: UserPlus,
     route: '/dashboard/employees',
+  },
+];
+
+export const SETTINGS_MENU_ITEMS: SettingsMenuItem[] = [
+  {
+    id: 'settings',
+    title: 'Settings',
+    icon: Settings,
+    route: '/dashboard/app-settings',
   },
   {
     id: 'history',

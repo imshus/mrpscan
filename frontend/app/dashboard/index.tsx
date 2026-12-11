@@ -38,7 +38,7 @@ import {
 import { licencePurchaseRoute } from '@/utils/platformCommerce';
 import { useMatricesStore } from '@/store/matricesStore';
 import { useSettingsAccess } from '@/hooks/useSettingsAccess';
-import type { MatrixKey } from '@/constants/dashboardMatrices';
+import { rateViewFor, type RateViewKarat } from '@/constants/dashboardMatrices';
 
 const CARAT_ORDER = ['22Kt', '20Kt', '18Kt', '14Kt', '9Kt'];
 
@@ -235,7 +235,13 @@ export default function DashboardScreen() {
   // Shown only when the value says so. This read `!== false` before, which
   // made a key that was simply absent count as on — the opposite of a rule
   // whose whole point is that nothing but MCX appears unless it is chosen.
-  const show24kMcx = matrixValues['24k_mcx' as MatrixKey] === true;
+  // The Choose Gold Rate View grid: per karat, MCX / RTGS1 / RTGS2 / RETAIL.
+  const view24k = rateViewFor(matrixValues as Record<string, boolean>, '24k');
+  const show24kMcx = view24k.mcx;
+  const show24kCard = view24k.mcx || view24k.rtgs1 || view24k.rtgs2 || view24k.retail;
+  // RTGS1 is Gold Rate Settings' RTGS Rate 1, RTGS2 its Rate 2. Before the
+  // grid, a karat's RTGS was the rate ticked there.
+  const rtgs1Figure = (legacy: boolean) => (figures ? (legacy ? figures.rtgsSelected : figures.rtgsRate1) : null);
 
   const loadMarketData = useCallback(async (showLoader = true) => {
     // The blocking loader is for the first paint only; after that the numbers
@@ -433,8 +439,10 @@ export default function DashboardScreen() {
                 <TimeTile />
               </View>
 
-              {figures && show24kMcx ? (
+              {figures && show24kCard ? (
                 <View style={styles.mcxTopCard}>
+                  {show24kMcx ? (
+                  <>
                   <View style={styles.mcxTopRow}>
                     <View style={styles.mcxTopTitleWrap}>
                       <Text style={styles.mcxTopLabel}>MCX Gold Rate</Text>
@@ -449,16 +457,28 @@ export default function DashboardScreen() {
                     </Text>
                   </View>
                   <View style={styles.mcxDivider} />
+                  </>
+                  ) : (
+                    <Text style={[styles.mcxTopSub, { textAlign: 'center' }]}>Gold 24 kt (99.5%)</Text>
+                  )}
 
                   {/* Gold Rate Settings' Final Retail Rate and the RTGS rate
                       ticked there (Rate 1 or Rate 2), and the house they
                       stand on underneath. */}
+                  {view24k.retail || view24k.rtgs1 || view24k.rtgs2 ? (
                   <View style={styles.mcxBhawRow}>
-                    <BhawTile rate={figures.retailFinal} label="Retail Rate" />
+                    {view24k.retail ? <BhawTile rate={figures.retailFinal} label="Retail Rate" /> : null}
                     {/* Rate 1 as ticked in Gold Rate Settings (tax included); a
                         dash when the house has no board RTGS. */}
-                    <BhawTile rate={figures.rtgsSelected} label="RTGS Retail Rate" />
+                    {view24k.rtgs1 ? (
+                      <BhawTile
+                        rate={rtgs1Figure(view24k.legacyRtgs)}
+                        label={view24k.legacyRtgs ? 'RTGS Retail Rate' : 'RTGS Rate 1'}
+                      />
+                    ) : null}
+                    {view24k.rtgs2 ? <BhawTile rate={figures.rtgsRate2} label="RTGS Rate 2" /> : null}
                   </View>
+                  ) : null}
 
                   <Text style={styles.mcxSourceLine}>rate by {houseName}</Text>
                 </View>
@@ -471,11 +491,12 @@ export default function DashboardScreen() {
                     return !(carat.includes('24') || rate.purity >= 99.5);
                   })
                   .map((rate) => {
-                  const karatPrefix = rate.carat.replace('Kt', 'k').toLowerCase();
-                  const showCash = matrixValues[`${karatPrefix}_cash` as MatrixKey];
-                  const showRtgs = matrixValues[`${karatPrefix}_rtgs` as MatrixKey];
+                  const karatPrefix = rate.carat.replace('Kt', 'k').toLowerCase() as RateViewKarat;
+                  const kv = rateViewFor(matrixValues as Record<string, boolean>, karatPrefix);
+                  const showCash = kv.retail;
+                  const showRtgs = kv.rtgs1;
 
-                  if (!showCash && !showRtgs) return null;
+                  if (!kv.mcx && !kv.retail && !kv.rtgs1 && !kv.rtgs2) return null;
 
                   const purityLabel = formatPurityLabel(rate.purity);
 
@@ -490,12 +511,18 @@ export default function DashboardScreen() {
                       : figures
                         ? null
                         : (rate.cashRate ?? rate.finalRate);
+                  const rtgs1 = rtgs1Figure(kv.legacyRtgs);
                   const rowRtgs =
-                    figures && figures.rtgsSelected !== null
-                      ? karatFigure(figures.rtgsSelected, rate.purity)
+                    figures && rtgs1 !== null
+                      ? karatFigure(rtgs1, rate.purity)
                       : figures
                         ? null
                         : (rate.rtgsRate ?? rate.finalRate);
+
+                  const rowMcx =
+                    figures && figures.mcxFinal !== null ? karatFigure(figures.mcxFinal, rate.purity) : null;
+                  const rowRtgs2 =
+                    figures && figures.rtgsRate2 !== null ? karatFigure(figures.rtgsRate2, rate.purity) : null;
 
                   return (
                     <View key={rate.carat} style={styles.rateCard}>
@@ -506,6 +533,12 @@ export default function DashboardScreen() {
                       </View>
 
                       <View style={styles.rateCardBody}>
+                        {kv.mcx ? (
+                          <RateBadge
+                            value={rowMcx == null ? '—' : rowMcx.toLocaleString('en-IN')}
+                            label="MCX Rate"
+                          />
+                        ) : null}
                         {showCash ? (
                           <RateBadge
                             value={rowRetail == null ? '—' : rowRetail.toLocaleString('en-IN')}
@@ -515,7 +548,13 @@ export default function DashboardScreen() {
                         {showRtgs ? (
                           <RateBadge
                             value={rowRtgs == null ? '—' : rowRtgs.toLocaleString('en-IN')}
-                            label="RTGS Rate"
+                            label={kv.legacyRtgs ? 'RTGS Rate' : 'RTGS Rate 1'}
+                          />
+                        ) : null}
+                        {kv.rtgs2 ? (
+                          <RateBadge
+                            value={rowRtgs2 == null ? '—' : rowRtgs2.toLocaleString('en-IN')}
+                            label="RTGS Rate 2"
                           />
                         ) : null}
                       </View>

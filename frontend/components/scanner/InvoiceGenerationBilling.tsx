@@ -30,6 +30,7 @@ import {
 } from '@/utils/invoiceCalculation';
 import { fetchGoldRates } from '@/utils/ratesApi';
 import { apiFetchNextInvoiceNumber } from '@/utils/invoiceApi';
+import { verifyBusinessGst } from '@/utils/authApi';
 import { formatIndianCurrency } from '@/utils/scanPriceCalculation';
 
 
@@ -270,6 +271,88 @@ function sanitizeGstinInput(text: string): string {
   return text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15);
 }
 
+type GstCheck =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'verified'; gstin: string; businessName?: string; address?: string; stateName?: string; gstStatus?: string }
+  | { state: 'error'; message: string };
+
+/**
+ * The customer's GST No. with a Verify button inside the box. A verified
+ * number shows "Applied" and the registry's details in a card underneath,
+ * and fills the customer's name and address (and place of supply) from it.
+ */
+function GstVerifyInput({
+  value,
+  onChangeText,
+  check,
+  onVerify,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  check: GstCheck;
+  onVerify: () => void;
+}) {
+  const verified = check.state === 'verified' && check.gstin === value;
+  const canVerify = value.length === 15 && check.state !== 'checking' && !verified;
+  return (
+    <View className="mb-3">
+      <FieldLabel label="GST No." />
+      <View
+        className={`h-11 flex-row items-center rounded-input border pl-3.5 pr-1.5 ${
+          check.state === 'error' ? 'border-danger-text bg-danger-bg' : 'border-border bg-surface-input'
+        }`}
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          autoCapitalize="characters"
+          maxLength={15}
+          placeholder="e.g. 09AAACG1234F1Z5"
+          placeholderTextColor="#B8AC8F"
+          accessibilityLabel="GST No."
+          className="flex-1 text-sm text-text-primary"
+        />
+        <Pressable
+          onPress={onVerify}
+          disabled={!canVerify}
+          accessibilityRole="button"
+          accessibilityLabel={verified ? 'GST number verified' : 'Verify GST number'}
+          className={`h-8 min-w-[72px] items-center justify-center rounded-lg px-3 ${
+            verified ? 'bg-primary/10' : canVerify ? 'bg-primary' : 'bg-primary/30'
+          }`}
+        >
+          {check.state === 'checking' ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Text className={`text-xs font-bold ${verified ? 'text-primary' : 'text-white'}`}>
+              {verified ? 'Applied' : 'Verify'}
+            </Text>
+          )}
+        </Pressable>
+      </View>
+      {check.state === 'error' ? <Text className="mt-1 text-xs text-danger-text">{check.message}</Text> : null}
+      {verified ? (
+        <View className="mt-3 rounded-input border border-border bg-surface-muted px-3.5 py-3">
+          {[
+            ['Business Name', check.businessName],
+            ['Registered Address', check.address],
+            ['State', check.stateName],
+            ['GST Status', check.gstStatus],
+          ]
+            .filter(([, detail]) => detail)
+            .map(([label, detail]) => (
+              <View key={label} className="flex-row justify-between gap-3 py-1.5">
+                <Text className="text-xs text-text-secondary">{label}</Text>
+                <Text className="flex-1 text-right text-xs font-bold text-text-primary">{detail}</Text>
+              </View>
+            ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function InvoiceGenerationBilling({
   scanData,
   structuredData,
@@ -391,6 +474,41 @@ export function InvoiceGenerationBilling({
 
   const companyName = formatProfileValue(profile.businessName, 'Your Business');
 
+  const [gstCheck, setGstCheck] = useState<GstCheck>({ state: 'idle' });
+  const handleVerifyGst = async () => {
+    const gstin = customer.customerGstin;
+    if (gstin.length !== 15) return;
+    setGstCheck({ state: 'checking' });
+    const result = await verifyBusinessGst(gstin);
+    // Typed over while the check ran: this answer is for another number.
+    if (useInvoiceStore.getState().customer.customerGstin !== gstin) {
+      setGstCheck({ state: 'idle' });
+      return;
+    }
+    if (!result.success) {
+      setGstCheck({ state: 'error', message: result.error || 'This GST number could not be verified.' });
+      return;
+    }
+    setGstCheck({
+      state: 'verified',
+      gstin,
+      businessName: result.businessName,
+      address: result.address && result.address !== 'N/A' ? result.address : undefined,
+      stateName: result.stateName,
+      gstStatus: result.gstStatus,
+    });
+    // The bill is to the registered business: its name and address go on it.
+    updateCustomer({
+      ...(result.businessName ? { customerName: result.businessName } : {}),
+      ...(result.address && result.address !== 'N/A' ? { customerAddress: result.address } : {}),
+    });
+    const supply = PLACE_OF_SUPPLY_OPTIONS.find(
+      (option) => option.toLowerCase() === String(result.stateName || '').trim().toLowerCase(),
+    );
+    if (supply) setPlaceOfSupply(supply);
+    setTouched((current) => ({ ...current, name: true }));
+  };
+
   return (
     <View className="gap-4">
       {/* One card: a tan strip naming the section, then the fields on white. */}
@@ -456,11 +574,14 @@ export function InvoiceGenerationBilling({
                   }}
                   error={addressError}
                 />
-                <ValidatedInput
-                  label="GST No."
+                <GstVerifyInput
                   value={customer.customerGstin}
-                  onChangeText={(text) => updateCustomer({ customerGstin: sanitizeGstinInput(text) })}
-                  autoCapitalize="characters"
+                  onChangeText={(text) => {
+                    updateCustomer({ customerGstin: sanitizeGstinInput(text) });
+                    if (gstCheck.state === 'error') setGstCheck({ state: 'idle' });
+                  }}
+                  check={gstCheck}
+                  onVerify={handleVerifyGst}
                 />
                 <ValidatedInput
                   label="PAN"
