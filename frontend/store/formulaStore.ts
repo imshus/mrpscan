@@ -4,9 +4,14 @@ import { registerScopeResetCallback } from '@/utils/userScopedStorage';
 
 export type ActiveFormula = 'F1' | 'F2';
 
+/** Masters → Sales Invoice: how gold and its making print on an invoice. */
+export type InvoiceLayout = 'SEPARATE' | 'GOLD_WITH_LABOUR' | 'GOLD_WITH_WASTAGE';
+
 interface FormulaState {
   activeFormula: ActiveFormula;
   formula2Rules: string[];
+  salesInvoiceLayout: InvoiceLayout;
+  setSalesInvoiceLayout: (layout: InvoiceLayout) => void;
   setActiveFormula: (formula: ActiveFormula) => void;
   setFormula2Rules: (rules: string[]) => void;
   updateFormula2Rule: (index: number, karat: string) => void;
@@ -17,6 +22,8 @@ interface FormulaState {
 export const useFormulaStore = create<FormulaState>((set) => ({
   activeFormula: 'F1',
   formula2Rules: ['14K'],
+  salesInvoiceLayout: 'SEPARATE',
+  setSalesInvoiceLayout: (layout) => set({ salesInvoiceLayout: layout }),
   setActiveFormula: (formula) => set({ activeFormula: formula }),
   setFormula2Rules: (rules) => set({ formula2Rules: rules }),
   updateFormula2Rule: (index, karat) =>

@@ -17,6 +17,7 @@ import { BottomNav } from '@/components/dashboard/BottomNav';
 import { GradientView } from '@/components/ui/GradientView';
 import { Colors, Gradients, Spacing } from '@/constants/theme';
 import type { SalesInvoiceLayout } from '@/types/formulaSettings';
+import { useFormulaStore } from '@/store/formulaStore';
 import { fetchFormulaSettings, updateFormulaSettings } from '@/utils/formulaSettingsApi';
 import { friendlyServerMessage } from '@/utils/serverMessages';
 
@@ -128,6 +129,9 @@ export default function SalesInvoiceScreen() {
       }
 
       setLayout(saved.salesInvoiceLayout);
+      // The next invoice prints this way at once, without waiting for a scan
+      // to fetch the settings again.
+      useFormulaStore.getState().setSalesInvoiceLayout(saved.salesInvoiceLayout);
     } catch (error) {
       setLayout(previous);
       Alert.alert('Sales Invoice', friendlyServerMessage(error, 'Could not save this setting.'));

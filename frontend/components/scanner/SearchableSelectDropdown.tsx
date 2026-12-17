@@ -48,6 +48,8 @@ interface SearchableSelectDropdownProps {
   anchored?: boolean;
   /** Rows the anchored list shows before it scrolls. */
   maxVisibleRows?: number;
+  /** The chosen value centred and bold, for a box that shows one figure (the review's gold rate). */
+  emphasized?: boolean;
 }
 
 type AnchorRect = { x: number; y: number; width: number; height: number };
@@ -64,6 +66,7 @@ export function SearchableSelectDropdown({
   compact = false,
   anchored = false,
   maxVisibleRows = 6,
+  emphasized = false,
 }: SearchableSelectDropdownProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -159,8 +162,10 @@ export function SearchableSelectDropdown({
               }`
         }
       >
+        {/* Balances the chevron, so centred text sits in the middle of the box. */}
+        {emphasized ? <View style={{ width: compact ? 14 : 16 }} /> : null}
         <Text
-          className={`flex-1 ${compact ? 'text-[12.8px]' : 'text-sm'} ${
+          className={`flex-1 ${emphasized ? 'text-center text-[15px] font-bold' : compact ? 'text-[12.8px]' : 'text-sm'} ${
             hasValue ? 'text-text-primary' : 'text-text-placeholder'
           }`}
           numberOfLines={1}

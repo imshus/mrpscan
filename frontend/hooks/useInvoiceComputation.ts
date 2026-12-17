@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 
 import { useAuthStore } from '@/store/authStore';
+import { useFormulaStore } from '@/store/formulaStore';
 import { useInvoiceStore } from '@/store/invoiceStore';
 import { useScannerStore } from '@/store/scannerStore';
 import { getBusinessProfile } from '@/utils/businessProfile';
 import { type InvoiceLineItemRow } from '@/utils/invoiceCalculation';
 import { invoiceLinesInputFromPricing } from '@/utils/invoiceLines';
 import {
+  applySalesInvoiceLayout,
   buildInvoiceLines,
   computeGrandTotal,
   computeInvoiceTax,
@@ -141,14 +143,20 @@ export function useInvoiceComputation(
   // A cart is billed as a whole and carries neither, so its own lines are
   // the figure and they come back untouched.
   const estimateLineRows = givenLines ?? scanLineItemRows;
+  // Masters → Sales Invoice: gold and its labour (or wastage) on one line.
+  const salesInvoiceLayout = useFormulaStore((state) => state.salesInvoiceLayout);
   const lineItemRows = useMemo(() => {
-    if (givenLines) return givenLines;
+    if (givenLines) return applySalesInvoiceLayout(givenLines, salesInvoiceLayout);
     const quoted = Math.max(
       0,
       sumLineAmounts(estimateLineRows) - previewDiscount + (previewTaxOn ? previewTaxAmount : 0),
     );
-    return takeTaxOutOfLines(estimateLineRows, gstRate, intraState, quoted);
+    return applySalesInvoiceLayout(
+      takeTaxOutOfLines(estimateLineRows, gstRate, intraState, quoted),
+      salesInvoiceLayout,
+    );
   }, [
+    salesInvoiceLayout,
     estimateLineRows,
     givenLines,
     previewDiscount,

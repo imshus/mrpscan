@@ -34,6 +34,7 @@ import test from 'node:test';
 
 import {
   allocateWholeRupees,
+  applySalesInvoiceLayout,
   buildInvoiceLines,
   computeGrandTotal,
   computeInvoiceTax,
@@ -801,4 +802,35 @@ test('reverse GST: a cart comes back untouched, and so does an unreachable total
   // Nothing to take out at 0%, and a target gold cannot reach stays as priced.
   assert.deepEqual(takeTaxOutOfLines(OWNERS_PIECE(), 0, true), OWNERS_PIECE());
   assert.deepEqual(takeTaxOutOfLines(OWNERS_PIECE(), 3, true, 10), OWNERS_PIECE());
+});
+
+test('Sales Invoice layout: gold and its labour or wastage on one line, stones below, total unchanged', () => {
+  const rows = [
+    { key: 'gold-base-metal', description: 'Gold (in grams)', note: '18K', qty: 3.42, qtyUnit: 'g', price: 7740.94, amount: 26474 },
+    { key: 'stone-diamond-0', description: 'Diamond (in carats)', note: 'VVS-EF', qty: 0.35, qtyUnit: 'Ct', price: 60000, amount: 21000 },
+    { key: 'labour-charge', description: 'Labour Charge', note: '', qty: 0, qtyUnit: '', price: 0, amount: 4200 },
+    { key: 'wastage', description: 'Wastage (in grams)', note: '8%', qty: 0.274, qtyUnit: 'g', price: 7740.94, amount: 2121 },
+  ];
+  assert.deepEqual(applySalesInvoiceLayout(rows, 'SEPARATE'), rows);
+
+  const labour = applySalesInvoiceLayout(rows, 'GOLD_WITH_LABOUR');
+  assert.deepEqual(labour.map((r) => r.description), ['Gold (in grams) + Labour', 'Diamond (in carats)', 'Wastage (in grams)']);
+  assert.equal(labour[0].amount, 30674);
+  assert.equal(roundHalfUp(labour[0].qty * labour[0].price), 30674);
+  assert.equal(sumLineAmounts(labour), sumLineAmounts(rows));
+
+  const wastage = applySalesInvoiceLayout(rows, 'GOLD_WITH_WASTAGE');
+  assert.deepEqual(wastage.map((r) => r.description), ['Gold (in grams) + Wastage', 'Diamond (in carats)', 'Labour Charge']);
+  assert.equal(wastage[0].amount, 28595);
+  assert.equal(sumLineAmounts(wastage), sumLineAmounts(rows));
+  // The input is left as it was.
+  assert.equal(rows[0].amount, 26474);
+
+  // A cart: each piece merges its own labour into its own gold.
+  const cart = [
+    { ...rows[0], key: 'piece-0-gold-base-metal' }, { ...rows[2], key: 'piece-0-labour-charge' },
+    { ...rows[0], key: 'piece-1-gold-base-metal', amount: 10000, qty: 1.5 }, { ...rows[2], key: 'piece-1-labour-charge', amount: 500 },
+  ];
+  const merged = applySalesInvoiceLayout(cart, 'GOLD_WITH_LABOUR');
+  assert.deepEqual(merged.map((r) => r.amount), [30674, 10500]);
 });

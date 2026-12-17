@@ -539,3 +539,45 @@ export function takeTaxOutOfLines(
   };
   return next;
 }
+
+/**
+ * Masters → Sales Invoice. (Gold + Labour) + Diamond prints the labour inside
+ * the gold line, and (Gold + Wastage) + Diamond the wastage: one line,
+ * "Gold (in grams) + Labour", whose amount is the two added together and
+ * whose price per gram is that amount over the gold's grams. Stones stay on
+ * their own lines below it. Each piece of a cart merges its own lines (keys
+ * "piece-N-…"). Nothing changes the total: the amounts are only regrouped.
+ */
+export function applySalesInvoiceLayout(
+  rows: readonly InvoiceLineItemRow[],
+  layout: 'SEPARATE' | 'GOLD_WITH_LABOUR' | 'GOLD_WITH_WASTAGE' | undefined,
+): InvoiceLineItemRow[] {
+  if (layout !== 'GOLD_WITH_LABOUR' && layout !== 'GOLD_WITH_WASTAGE') return [...rows];
+  const partKey = layout === 'GOLD_WITH_LABOUR' ? 'labour-charge' : 'wastage';
+  const description = layout === 'GOLD_WITH_LABOUR' ? 'Gold (in grams) + Labour' : 'Gold (in grams) + Wastage';
+  const prefixOf = (key: string, suffix: string) =>
+    key === suffix ? '' : key.endsWith('-' + suffix) ? key.slice(0, key.length - suffix.length) : null;
+
+  const out: InvoiceLineItemRow[] = rows.map((row) => ({ ...row }));
+  const goldAt = new Map<string, number>();
+  out.forEach((row, index) => {
+    const prefix = prefixOf(row.key, GOLD_LINE_KEY);
+    if (prefix !== null) {
+      goldAt.set(prefix, index);
+      row.description = description;
+    }
+  });
+  const merged: InvoiceLineItemRow[] = [];
+  out.forEach((row) => {
+    const prefix = prefixOf(row.key, partKey);
+    const goldIndex = prefix === null ? undefined : goldAt.get(prefix);
+    if (goldIndex === undefined) {
+      merged.push(row);
+      return;
+    }
+    const gold = out[goldIndex];
+    gold.amount = roundHalfUp(gold.amount + row.amount, 2);
+    gold.price = gold.qty > 0 ? unitPrice(gold.qty, gold.amount, gold.amount) : 0;
+  });
+  return merged;
+}

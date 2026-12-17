@@ -288,7 +288,7 @@ function PurchaseLicenseScreen() {
   const purchaseState = useMemo(() => toPurchaseState(overview), [overview]);
   const displayPrice = rupees(overview?.applicationPrice || 15000);
   const bonusCredits = overview?.purchasedBonusCreditsConfigured || 1000;
-  const trialDays = overview?.trialDaysConfigured || 7;
+  const trialDays = overview?.trialDaysConfigured || 15;
   const trialCredits = overview?.freeTrialCreditsConfigured || overview?.trialCredits || 10;
   const isPurchased = purchaseState === 'PERMANENT';
 
