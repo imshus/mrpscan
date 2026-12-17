@@ -38,6 +38,7 @@ export function GoldRateDropdown() {
       <SearchableSelectDropdown
         compact
         anchored
+        emphasized
         // The whole list at once (13 rates at most), rather than six and a scroll.
         maxVisibleRows={options.length}
         value={value}

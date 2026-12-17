@@ -116,18 +116,11 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
   onAddStone,
   onRemoveStone,
 }: ScannerFinalTabProps) {
-  // Add Data (owner, 5 Dec 2026): on the review, Labour and Wastage show
-  // when the tag or the shop's codes gave them something, or once added from
-  // the list; a needed labour rate still shows them when Generate is refused.
-  const [addedLabour, setAddedLabour] = useState(false);
+  // Add Data: Labour is always on, as Gold is, whether or not the tag gave it
+  // anything (owner, 17 Dec 2026). Wastage shows when the tag or the shop's
+  // codes gave it something, or once added from the list.
   const [addedWastage, setAddedWastage] = useState(false);
-  const hasLabour =
-    !editable ||
-    addedLabour ||
-    highlightMissingStones ||
-    Boolean(String(scanData.labourChargeAmount ?? '').trim()) ||
-    Boolean(scanData.labourCode) ||
-    pricing.labourAmount > 0;
+  const hasLabour = true;
   const hasWastage =
     !editable ||
     addedWastage ||
@@ -137,7 +130,6 @@ export const ScannerFinalTab = memo(function ScannerFinalTab({
   const handleAddData = (key: AddDataKey) => {
     if (key === 'diamond') onAddStone?.('diamond');
     else if (key === 'colorstone') onAddStone?.('colorstone');
-    else if (key === 'labour') setAddedLabour(true);
     else if (key === 'wastage') setAddedWastage(true);
   };
 
