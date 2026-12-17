@@ -444,8 +444,7 @@ const styles = StyleSheet.create({
     elevation: 16,
   },
   stickyHead: {
-    // 8, not 16: the rate row sits higher under the card edge (owner, 17 Dec 2026).
-    paddingTop: 8,
+    paddingTop: 16,
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
