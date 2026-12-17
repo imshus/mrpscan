@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Sales Invoice layouts — preview</title>
+<style>
+  body{margin:0;background:#e9e4dc;font-family:Arial,Helvetica,sans-serif;padding:22px}
+  .wrap{display:grid;grid-template-columns:repeat(3,470px);gap:20px;justify-content:center}
+  .cap{font:800 14px Segoe UI,Arial;color:#3d2e26;margin:0 0 8px}
+  .cap span{display:block;font-weight:600;color:#8a776b;font-size:11.5px;margin-top:2px}
+  .sel{outline:3px solid #B8860B}
+  .inv{background:#fff;border:1px solid #000;font-size:10px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+  .top{display:flex;justify-content:space-between;padding:3px 5px;font-size:9px}
+  h2{margin:0;text-align:center;font-size:14px}
+  .addr{text-align:center;font-size:8.5px;padding-bottom:3px;border-bottom:1px solid #000}
+  .meta{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #000}
+  .meta div{padding:3px 5px}.meta div:first-child{border-right:1px solid #000}
+  table{border-collapse:collapse;width:100%}
+  th,td{border-right:1px solid #000;padding:3px 4px;vertical-align:top}
+  th{border-bottom:1px solid #000;font-weight:400;font-size:9px}
+  th:last-child,td:last-child{border-right:0}
+  .r{text-align:right}.c{text-align:center}.b{font-weight:700}
+  .note{font-size:8px;color:#333;padding-left:8px}
+  .hl td{background:#FFF4D6}
+  .fill td{height:70px}
+  .tot td{border-top:1px solid #000}
+  .words{border-top:1px solid #000;padding:3px 5px;font-size:9px}
+  .key{max-width:1450px;margin:18px auto 0;background:#fff;border-radius:10px;padding:10px 14px;font:12.5px Segoe UI,Arial;color:#3d2e26}
+</style></head><body>
+<div class="wrap" id="wrap"></div>
+<div class="key">Same piece on all three: 18K ring, 3.420 g gold @ ₹7,741.08/g = ₹26,474 · Diamond 0.350 ct = ₹21,000 · Labour ₹4,200 · Wastage 8% = 0.274 g ₹2,121 (option 3 only) · IGST 3%. Highlighted row = the merged line. Grand total does not change — only how the lines are grouped.</div>
+<script>
+const fmt=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const head=`<div class="top"><b>GSTIN : 07ADIPG0941R1Z8</b><span>TAX INVOICE</span><span>Original Copy</span></div>
+<h2>PRATHAM INTERNATIONAL</h2><div class="addr">HOUSE NO. 5, BLOCK E4, MODELTOWN, DELHI 110009</div>
+<div class="meta"><div>Invoice No. : <b>26-27/1217/00002</b><br>Dated : <b>17-12-2026</b></div><div>Billed to :<br><b>Shudhanshu</b></div></div>`;
+function inv(lines){
+  let rows='',sub=0;
+  lines.forEach((l,i)=>{sub+=l.amt;rows+=`<tr class="${l.hl?'hl':''}"><td class="c">${i+1}.</td><td>${l.d}<div class="note">${l.n||''}</div></td><td>71131913</td><td class="r">${l.q||''}</td><td>${l.u||''}</td><td class="r">${l.p?fmt(l.p):''}</td><td class="r">${fmt(l.amt)}</td></tr>`;});
+  const tax=Math.round(sub*0.03*100)/100, gt=Math.round(sub+tax);
+  return `<div class="inv">${head}<table><tr><th>S.N.</th><th>Description of Goods</th><th>HSN</th><th>Qty.</th><th>Unit</th><th>Price</th><th>Amount(₹)</th></tr>${rows}
+  <tr class="fill"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr class="tot"><td colspan="6" class="r">Add : IGST @ 3.00 %</td><td class="r">${fmt(tax)}</td></tr>
+  <tr class="tot"><td colspan="6" class="r b">Grand Total</td><td class="r b">₹ ${fmt(gt)}</td></tr></table>
+  <div class="words">for PRATHAM INTERNATIONAL — Authorised Signatory</div></div>`;
+}
+const gold=26474, lab=4200, dia=21000, wst=2121, g=3.420;
+const sets=[
+ ['1 · Gold + Diamond + Labour + Tax','Har cheez alag line me (abhi jaisa)',[
+   {d:'Gold (in grams)',n:'18K',q:'3.420',u:'Gms.',p:gold/g,amt:gold},
+   {d:'Diamond (in carats)',n:'VVS-EF',q:'0.350',u:'CT',p:60000,amt:dia},
+   {d:'Labour Charge',amt:lab}]],
+ ['2 · (Gold + Labour) + Diamond + Tax','Gold + Labour ek line, amount jud ke · Diamond niche',[
+   {d:'<b>Gold (in grams) + Labour</b>',n:'18K',q:'3.420',u:'Gms.',p:(gold+lab)/g,amt:gold+lab,hl:1},
+   {d:'Diamond (in carats)',n:'VVS-EF',q:'0.350',u:'CT',p:60000,amt:dia}]],
+ ['3 · (Gold + Wastage) + Diamond + Tax','Gold + Wastage ek line, amount jud ke · Diamond niche',[
+   {d:'<b>Gold (in grams) + Wastage</b>',n:'18K',q:'3.420',u:'Gms.',p:(gold+wst)/g,amt:gold+wst,hl:1},
+   {d:'Diamond (in carats)',n:'VVS-EF',q:'0.350',u:'CT',p:60000,amt:dia},
+   {d:'Labour Charge',amt:lab}]],
+];
+document.getElementById('wrap').innerHTML=sets.map(([t,s,l])=>`<div><div class="cap">${t}<span>${s}</span></div>${inv(l)}</div>`).join('');
+</script>
+</body></html>

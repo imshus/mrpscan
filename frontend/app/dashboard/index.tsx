@@ -415,7 +415,7 @@ export default function DashboardScreen() {
                     // is offered whatever the shop will actually get, and the
                     // licence's own figure — written when the licence was — can
                     // still say 10 on an account from before the seven-day rule.
-                    trialDays={subscriptionOverview?.trialDaysConfigured ?? subscriptionOverview?.trialDays ?? 7}
+                    trialDays={subscriptionOverview?.trialDaysConfigured ?? subscriptionOverview?.trialDays ?? 15}
                     onStartTrial={handleStartTrial}
                     onPurchase={handlePurchaseLicense}
                     trialExpiredAt={subscriptionOverview?.trialExpiredAt || null}

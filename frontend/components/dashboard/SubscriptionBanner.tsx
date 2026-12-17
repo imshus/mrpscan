@@ -67,7 +67,7 @@ export function SubscriptionBanner({
   licenseStatus,
   trialDaysRemaining = 0,
   trialEndDate,
-  trialDays = 7,
+  trialDays = 15,
   onStartTrial,
   onPurchase,
   trialExpiredAt,

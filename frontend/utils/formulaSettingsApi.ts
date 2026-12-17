@@ -69,6 +69,7 @@ export function applyFormulaSettingsToStore(
   if (issuedAt !== currentScopeGeneration()) return false;
   useFormulaStore.getState().setActiveFormula(settings.activeFormula);
   useFormulaStore.getState().setFormula2Rules(settings.formula2Rules);
+  useFormulaStore.getState().setSalesInvoiceLayout(settings.salesInvoiceLayout);
   return true;
 }
 

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Sales invoice designs — preview</title>
+<style>
+  body{margin:0;background:#e9e4dc;font-family:Arial,Helvetica,sans-serif;padding:24px}
+  .wrap{display:grid;grid-template-columns:repeat(2,600px);gap:26px;justify-content:center}
+  .cap{font:800 14px/1.2 Segoe UI,Arial;color:#3d2e26;margin:0 0 8px;letter-spacing:.3px}
+  .cap span{font-weight:600;color:#7a6a5f;font-size:12px}
+  .paper{background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.14);font-size:11px;color:#111}
+  table{border-collapse:collapse;width:100%}
+  .r{text-align:right}.c{text-align:center}.b{font-weight:700}
+
+  /* 1 Classic (current) */
+  .classic{border:1px solid #000;padding:0}
+  .classic .top{display:flex;justify-content:space-between;padding:4px 6px;font-size:10px}
+  .classic h2{margin:0;text-align:center;font-size:17px}
+  .classic .addr{text-align:center;font-size:10px;padding-bottom:4px;border-bottom:1px solid #000}
+  .classic .grid2{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #000}
+  .classic .grid2>div{padding:4px 6px}.classic .grid2>div:first-child{border-right:1px solid #000}
+  .classic th,.classic td{border-right:1px solid #000;padding:3px 5px}
+  .classic th{border-bottom:1px solid #000;font-weight:400}
+  .classic td:last-child,.classic th:last-child{border-right:0}
+  .classic .tot td{border-top:1px solid #000}
+
+  /* 2 Jewellery (weight-wise) */
+  .jew{padding:18px 20px;border-top:6px solid #8B1A14}
+  .jew .hd{display:flex;justify-content:space-between;align-items:flex-start}
+  .jew .shop{font:800 20px Georgia,serif;color:#8B1A14}
+  .jew .tag{background:#8B1A14;color:#fff;font-weight:800;padding:4px 10px;border-radius:4px;font-size:11px;letter-spacing:.5px}
+  .jew .muted{color:#6b5d55;font-size:10px}
+  .jew .box{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .jew .box>div{background:#FBF4EC;border-radius:6px;padding:8px}
+  .jew th{background:#8B1A14;color:#fff;padding:5px 4px;font-size:9.5px}
+  .jew td{padding:5px 4px;border-bottom:1px solid #eadfd3;font-size:10px}
+  .jew .sum td{border:0;padding:3px 4px}
+  .jew .gt td{font-weight:800;font-size:13px;color:#8B1A14;border-top:2px solid #8B1A14}
+
+  /* 3 Modern minimal */
+  .mod{padding:22px 24px}
+  .mod .hd{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:10px}
+  .mod .shop{font:800 18px Segoe UI,Arial}
+  .mod .big{font:300 26px Segoe UI,Arial;letter-spacing:2px}
+  .mod .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;font-size:10px}
+  .mod .meta b{display:block;font-size:11px}
+  .mod th{text-align:left;font-size:9.5px;color:#777;text-transform:uppercase;padding:6px 4px;border-bottom:1px solid #ddd}
+  .mod td{padding:7px 4px;border-bottom:1px solid #f0f0f0}
+  .mod .gt{background:#111;color:#fff;display:flex;justify-content:space-between;padding:10px 12px;margin-top:10px;font-weight:800;font-size:14px}
+
+  /* 4 Thermal 3-inch */
+  .th{width:300px;margin:0 auto;padding:14px 12px;font-family:'Courier New',monospace;font-size:11px}
+  .th .c{text-align:center}
+  .th hr{border:0;border-top:1px dashed #000;margin:6px 0}
+  .th td{padding:1px 0;vertical-align:top}
+</style></head><body>
+<div class="wrap">
+
+<!-- 1 -->
+<div>
+  <div class="cap">1 · CLASSIC GST <span>(abhi wala — A4)</span></div>
+  <div class="paper classic">
+    <div class="top"><b>GSTIN : 07ADIPG0941R1Z8</b><span>TAX INVOICE</span><span>Original Copy</span></div>
+    <h2>PRATHAM INTERNATIONAL</h2>
+    <div class="addr">HOUSE NO. 5, GROUND FLOOR, BLOCK E4, MODELTOWN, DELHI 110009</div>
+    <div class="grid2"><div>Invoice No. : <b>19/2026-27</b><br>Dated : <b>26-08-2026</b><br>Place of Supply : <b>Uttar Pradesh (09)</b></div><div>Transport : <b>Self</b><br>Station : <b>MODINAGAR</b></div></div>
+    <div class="grid2"><div>Billed to :<br><b>GARG JEWELLERS</b><br>11- UPPER BAZAR, MODINAGAR, Ghaziabad<br>GSTIN : <b>09AEWPG4525J1Z0</b></div><div>Shipped to :<br><b>GARG JEWELLERS</b><br>11- UPPER BAZAR, MODINAGAR, Ghaziabad</div></div>
+    <table><tr><th>S.N.</th><th>Description of Goods</th><th>HSN</th><th>Qty.</th><th>Unit</th><th>Price</th><th>Amount(₹)</th></tr>
+    <tr><td class="c">1.</td><td>18KT DIAMOND JEWELLERY (GOLD)</td><td>71131913</td><td class="r">6.670</td><td>Gms.</td><td class="r">7,741.08</td><td class="r">51,633.00</td></tr>
+    <tr><td class="c">2.</td><td>18KT DIAMOND JEWELLERY (DIAMOND)</td><td>71131913</td><td class="r">2.000</td><td>CT</td><td class="r">1,60,000.00</td><td class="r">3,20,000.00</td></tr>
+    <tr><td class="c">3.</td><td>18KT DIAMOND JEWELLERY (DIAMOND)</td><td>71131913</td><td class="r">1.000</td><td>CT</td><td class="r">90,000.00</td><td class="r">90,000.00</td></tr>
+    <tr class="tot"><td colspan="6" class="r">Add : IGST @ 3%</td><td class="r">13,849.00</td></tr>
+    <tr class="tot"><td colspan="6" class="r b">Grand Total</td><td class="r b">₹ 4,75,482.00</td></tr></table>
+    <div style="border-top:1px solid #000;padding:4px 6px">Rupees Four Lakh Seventy Five Thousand Four Hundred Eighty Two Only</div>
+    <div style="border-top:1px solid #000;padding:4px 6px;text-align:right"><b>for PRATHAM INTERNATIONAL</b><br><br>Authorised Signatory</div>
+  </div>
+</div>
+
+<!-- 2 -->
+<div>
+  <div class="cap">2 · JEWELLERY WEIGHT-WISE <span>(gross / net / rate / making / stone — A4)</span></div>
+  <div class="paper jew">
+    <div class="hd"><div><div class="shop">Pratham International</div><div class="muted">House No. 5, Block E4, Modeltown, Delhi 110009 · GSTIN 07ADIPG0941R1Z8</div></div><div class="tag">TAX INVOICE</div></div>
+    <div class="box"><div><span class="muted">BILL TO</span><br><b>Garg Jewellers</b><br>11- Upper Bazar, Modinagar, Ghaziabad<br>GSTIN 09AEWPG4525J1Z0</div><div><span class="muted">INVOICE</span><br>No. <b>19/2026-27</b> · Date <b>26-08-2026</b><br>Place of Supply <b>Uttar Pradesh (09)</b><br>Gold rate (24K) <b>₹1,25,673 / 10g</b></div></div>
+    <table><tr><th>#</th><th>Item</th><th>Purity</th><th>Gross wt</th><th>Net wt</th><th>Rate/g</th><th>Making</th><th>Stone/Dia</th><th>Amount</th></tr>
+    <tr><td>1</td><td><b>Diamond Earring</b><br><span class="muted">HSN 71131913</span></td><td>18K</td><td class="r">7.270 g</td><td class="r">6.670 g</td><td class="r">7,741</td><td class="r">—</td><td class="r">3,20,000<br><span class="muted">2.000 ct</span></td><td class="r b">3,71,633</td></tr>
+    <tr><td>2</td><td><b>Diamond Earring</b><br><span class="muted">HSN 71131913</span></td><td>18K</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">90,000<br><span class="muted">1.000 ct</span></td><td class="r b">90,000</td></tr></table>
+    <table class="sum" style="width:55%;margin-left:auto;margin-top:8px">
+      <tr><td>Taxable value</td><td class="r">4,61,633.00</td></tr>
+      <tr><td>IGST @ 3%</td><td class="r">13,849.00</td></tr>
+      <tr><td>Round off</td><td class="r">0.00</td></tr>
+      <tr class="gt"><td>Grand Total</td><td class="r">₹ 4,75,482</td></tr></table>
+    <div class="muted" style="margin-top:8px">Rupees Four Lakh Seventy Five Thousand Four Hundred Eighty Two Only</div>
+    <div style="display:flex;justify-content:space-between;margin-top:18px"><div class="muted">ICICI Bank · A/C 169405001140 · IFSC ICIC0001694</div><div class="r"><b>for Pratham International</b><br><br><span class="muted">Authorised Signatory</span></div></div>
+  </div>
+</div>
+
+<!-- 3 -->
+<div>
+  <div class="cap">3 · MODERN MINIMAL <span>(clean, customer-facing — A4 / A5)</span></div>
+  <div class="paper mod">
+    <div class="hd"><div><div class="shop">PRATHAM INTERNATIONAL</div><div style="font-size:10px;color:#666">Modeltown, Delhi · GSTIN 07ADIPG0941R1Z8</div></div><div class="big">INVOICE</div></div>
+    <div class="meta"><div>Invoice no.<b>19/2026-27</b></div><div>Date<b>26 Aug 2026</b></div><div>Place of supply<b>Uttar Pradesh</b></div><div style="grid-column:span 3">Billed to<b>Garg Jewellers — 09AEWPG4525J1Z0</b></div></div>
+    <table><tr><th>Item</th><th>HSN</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+    <tr><td>18KT Diamond Jewellery (Gold)</td><td>71131913</td><td class="r">6.670 g</td><td class="r">7,741.08</td><td class="r">51,633.00</td></tr>
+    <tr><td>18KT Diamond Jewellery (Diamond)</td><td>71131913</td><td class="r">2.000 ct</td><td class="r">1,60,000</td><td class="r">3,20,000.00</td></tr>
+    <tr><td>18KT Diamond Jewellery (Diamond)</td><td>71131913</td><td class="r">1.000 ct</td><td class="r">90,000</td><td class="r">90,000.00</td></tr></table>
+    <table style="width:50%;margin-left:auto;margin-top:8px"><tr><td>Subtotal</td><td class="r">4,61,633.00</td></tr><tr><td>IGST 3%</td><td class="r">13,849.00</td></tr></table>
+    <div class="gt"><span>Total</span><span>₹ 4,75,482.00</span></div>
+    <div style="font-size:10px;color:#666;margin-top:12px">Thank you for your business. Goods once sold will not be taken back.</div>
+  </div>
+</div>
+
+<!-- 4 -->
+<div>
+  <div class="cap">4 · THERMAL RECEIPT <span>(3-inch / 80 mm printer)</span></div>
+  <div class="paper" style="padding:16px 0">
+    <div class="th">
+      <div class="c b" style="font-size:13px">PRATHAM INTERNATIONAL</div>
+      <div class="c">Modeltown, Delhi 110009<br>GSTIN 07ADIPG0941R1Z8</div><hr>
+      <div class="c b">TAX INVOICE</div>
+      <table><tr><td>Inv: 19/2026-27</td><td class="r">26-08-2026</td></tr><tr><td colspan="2">To: GARG JEWELLERS</td></tr><tr><td colspan="2">GSTIN 09AEWPG4525J1Z0</td></tr></table><hr>
+      <table>
+        <tr><td colspan="2">18KT Dia. Jewellery (Gold)</td></tr><tr><td>&nbsp;6.670 g x 7,741.08</td><td class="r">51,633.00</td></tr>
+        <tr><td colspan="2">18KT Dia. Jewellery (Diamond)</td></tr><tr><td>&nbsp;2.000 ct x 1,60,000</td><td class="r">3,20,000.00</td></tr>
+        <tr><td colspan="2">18KT Dia. Jewellery (Diamond)</td></tr><tr><td>&nbsp;1.000 ct x 90,000</td><td class="r">90,000.00</td></tr>
+      </table><hr>
+      <table><tr><td>Subtotal</td><td class="r">4,61,633.00</td></tr><tr><td>IGST 3%</td><td class="r">13,849.00</td></tr></table><hr>
+      <table><tr><td class="b" style="font-size:13px">TOTAL</td><td class="r b" style="font-size:13px">4,75,482.00</td></tr></table><hr>
+      <div class="c">Thank you! Visit again</div>
+    </div>
+  </div>
+</div>
+
+</div>
+<div style="max-width:1226px;margin:22px auto 0;background:#fff;border-radius:10px;padding:12px 16px;font:13px Segoe UI,Arial;color:#3d2e26">
+  <b>Har design ke upar ka title badal sakta hai:</b> TAX INVOICE (GST shop) · BILL OF SUPPLY (composition / no-GST) · ESTIMATE / QUOTATION · PROFORMA INVOICE · DELIVERY CHALLAN
+</div>
+</body></html>
