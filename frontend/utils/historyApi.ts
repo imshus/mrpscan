@@ -138,6 +138,19 @@ export function apiFetchScanHistoryItem(scanId: string, signal?: AbortSignal): P
   return fetchHistoryItem(`/history/scans/${encodeURIComponent(scanId)}`, signal);
 }
 
+/**
+ * POST /history/scans/:scanId/reprice — the saved tag priced again at
+ * today's rates from the inputs its last price used; its line is updated
+ * and answered as GET /history/scans/:scanId answers it.
+ */
+export async function apiRepriceScanHistoryItem(scanId: string, signal?: AbortSignal): Promise<ScanHistoryDetail | null> {
+  const res = await apiRequest<{ success: boolean; data?: { item?: ScanHistoryDetail | null } }>(
+    `/history/scans/${encodeURIComponent(scanId)}/reprice`,
+    { method: 'POST', signal },
+  );
+  return res.data?.item ?? null;
+}
+
 /** GET /history/wishlist/:id */
 export function apiFetchWishlistHistoryItem(id: string, signal?: AbortSignal): Promise<WishlistHistoryDetail | null> {
   return fetchHistoryItem(`/history/wishlist/${encodeURIComponent(id)}`, signal);
