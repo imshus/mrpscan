@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -39,6 +39,14 @@ const RETICLE_H = 75;
 const CARD_W = 270;
 const CARD_H = (CARD_W * 100) / 555;
 const SCANLINE_BLOCK_H = 21; // 18px red veil above + 3px line
+
+// iOS composites a 3D-tilted view in depth against the flat views around it
+// (the page ground included): the card's far side, MRP's side, sank about
+// 30pt behind the screen and was cut off there. Lifted (layer zPosition) well
+// clear of that, and the reticle further still so it keeps painting on top.
+// Android draws in order and needs none of it.
+const IOS_CARD_LIFT = Platform.OS === 'ios' ? { zIndex: 100 } : null;
+const IOS_RETICLE_LIFT = Platform.OS === 'ios' ? { zIndex: 200 } : null;
 
 const MOTE_POSITIONS: Array<[number, number]> = [
   [30, 68],
@@ -230,7 +238,7 @@ export function AnimatedSplash({ onReveal, onFinish }: AnimatedSplashProps) {
           </Animated.View>
 
           {/* .logo-card-wrap — 3D-tilted card, revealed top-down in sync with the scan-line */}
-          <Animated.View style={[styles.cardAnchor, tiltStyle]}>
+          <Animated.View style={[styles.cardAnchor, IOS_CARD_LIFT, tiltStyle]}>
             <Animated.View style={[styles.revealWindow, revealStyle]}>
               <View style={styles.cardInner}>
                 <MrpScanTagLogo width={CARD_W} />
@@ -254,7 +262,7 @@ export function AnimatedSplash({ onReveal, onFinish }: AnimatedSplashProps) {
           </Animated.View>
 
           {/* .reticle-lite — corners + scan-line paint above the card */}
-          <Animated.View style={[styles.reticle, reticleStyle]} pointerEvents="none">
+          <Animated.View style={[styles.reticle, IOS_RETICLE_LIFT, reticleStyle]} pointerEvents="none">
             <View style={[styles.corner, styles.cornerTL]} />
             <View style={[styles.corner, styles.cornerTR]} />
             <View style={[styles.corner, styles.cornerBR]} />
