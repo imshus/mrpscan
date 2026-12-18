@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshCw } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,6 +36,11 @@ type DetailState =
 interface HistoryDetailScreenProps {
   /** Fetches the entry and reads it into the view; must be stable for one entry (useCallback). */
   load: (signal: AbortSignal) => Promise<TagDetailView | null>;
+  /**
+   * Prices the entry again at today's rates and answers the updated view;
+   * when given, a round refresh button sits top right (Tag scan history).
+   */
+  refresh?: (signal: AbortSignal) => Promise<TagDetailView | null>;
 }
 
 /**
@@ -42,7 +48,7 @@ interface HistoryDetailScreenProps {
  * scanner's result card — the floating card, the MRP banner on top, the
  * tiles under it — but read-only, with nothing to edit, wishlist or invoice.
  */
-export function HistoryDetailScreen({ load }: HistoryDetailScreenProps) {
+export function HistoryDetailScreen({ load, refresh }: HistoryDetailScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [attempt, setAttempt] = useState(0);
@@ -68,6 +74,27 @@ export function HistoryDetailScreen({ load }: HistoryDetailScreenProps) {
     return () => controller.abort();
   }, [load, attempt]);
 
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshRef = useRef<AbortController | null>(null);
+  useEffect(() => () => refreshRef.current?.abort(), []);
+  const handleRefresh = async () => {
+    if (!refresh || refreshing || state.status !== 'ready') return;
+    const controller = new AbortController();
+    refreshRef.current = controller;
+    const generation = currentScopeGeneration();
+    setRefreshing(true);
+    try {
+      const view = await refresh(controller.signal);
+      if (controller.signal.aborted || generation !== currentScopeGeneration()) return;
+      if (view) setState({ status: 'ready', view });
+    } catch (error) {
+      if (controller.signal.aborted || isRequestAbortedError(error)) return;
+      Alert.alert('Refresh price', friendlyServerMessage(error, 'Could not get the latest price. Please try again.'));
+    } finally {
+      if (refreshRef.current === controller) setRefreshing(false);
+    }
+  };
+
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -82,7 +109,32 @@ export function HistoryDetailScreen({ load }: HistoryDetailScreenProps) {
         {/* As the result card: 8 top / 16 sides, and room for the nav pill below. */}
         <View style={[styles.wrap, { paddingBottom: insets.bottom + 76 }]}>
           <FloatingCard>
-            <CardHeader title="Tag Details" onBack={handleBack}>
+            <CardHeader
+              title="Tag Details"
+              onBack={handleBack}
+              accessory={
+                refresh ? (
+                  <Pressable
+                    onPress={handleRefresh}
+                    disabled={refreshing || state.status !== 'ready'}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh to the latest price"
+                    style={({ pressed }) => [
+                      styles.refreshBtn,
+                      pressed && styles.refreshBtnPressed,
+                      state.status !== 'ready' && styles.refreshBtnOff,
+                    ]}
+                  >
+                    {refreshing ? (
+                      <ActivityIndicator size="small" color={Colors.textPrimary} />
+                    ) : (
+                      <RefreshCw size={14} color={Colors.textPrimary} />
+                    )}
+                  </Pressable>
+                ) : undefined
+              }
+            >
               <PriceCard
                 label="MRP Rate Amount"
                 amount={state.status === 'ready' ? state.view.mrp : '—'}
@@ -123,6 +175,19 @@ export function HistoryDetailScreen({ load }: HistoryDetailScreenProps) {
 }
 
 const styles = StyleSheet.create({
+  // As the scanner's rescan button: 32 round, hairline, the card's alt fill.
+  refreshBtn: {
+    height: 32,
+    width: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.backgroundAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshBtnPressed: { transform: [{ scale: 0.94 }] },
+  refreshBtnOff: { opacity: 0.4 },
   screen: {
     flex: 1,
     backgroundColor: Colors.background,
