@@ -40,13 +40,12 @@ const CARD_W = 270;
 const CARD_H = (CARD_W * 100) / 555;
 const SCANLINE_BLOCK_H = 21; // 18px red veil above + 3px line
 
-// iOS composites a 3D-tilted view in depth against the flat views around it
-// (the page ground included): the card's far side, MRP's side, sank about
-// 30pt behind the screen and was cut off there. Lifted (layer zPosition) well
-// clear of that, and the reticle further still so it keeps painting on top.
-// Android draws in order and needs none of it.
-const IOS_CARD_LIFT = Platform.OS === 'ios' ? { zIndex: 100 } : null;
-const IOS_RETICLE_LIFT = Platform.OS === 'ios' ? { zIndex: 200 } : null;
+// iOS composites a 3D-rotated view in depth against the flat views around it,
+// the opaque page ground included: the half of the card leaning away (MRP's
+// half) sank behind the page and was cut off along the tilt axis. zIndex does
+// not help, as React Native's iOS views use it for order only, never for
+// depth. So the card is tilted in 3D on Android only and stays flat on iOS.
+const TILT_IN_3D = Platform.OS !== 'ios';
 
 const MOTE_POSITIONS: Array<[number, number]> = [
   [30, 68],
@@ -165,15 +164,18 @@ export function AnimatedSplash({ onReveal, onFinish }: AnimatedSplashProps) {
   }));
 
   const tiltStyle = useAnimatedStyle(() => {
+    const lift = { translateY: -3 * float.value };
+    const grow = { scale: interpolate(scan.value, [0, 1], [0.93, 1]) };
+    if (!TILT_IN_3D) return { transform: [lift, grow] };
     const rotateX = interpolate(scan.value, [0, 1], [16, 4]) - 2 * float.value;
     const rotateY = interpolate(scan.value, [0, 1], [-12, -9]) + 3 * float.value;
     return {
       transform: [
         { perspective: 1200 },
-        { translateY: -3 * float.value },
+        lift,
         { rotateX: `${rotateX}deg` },
         { rotateY: `${rotateY}deg` },
-        { scale: interpolate(scan.value, [0, 1], [0.93, 1]) },
+        grow,
       ],
     };
   });
@@ -238,7 +240,7 @@ export function AnimatedSplash({ onReveal, onFinish }: AnimatedSplashProps) {
           </Animated.View>
 
           {/* .logo-card-wrap — 3D-tilted card, revealed top-down in sync with the scan-line */}
-          <Animated.View style={[styles.cardAnchor, IOS_CARD_LIFT, tiltStyle]}>
+          <Animated.View style={[styles.cardAnchor, tiltStyle]}>
             <Animated.View style={[styles.revealWindow, revealStyle]}>
               <View style={styles.cardInner}>
                 <MrpScanTagLogo width={CARD_W} />
@@ -262,7 +264,7 @@ export function AnimatedSplash({ onReveal, onFinish }: AnimatedSplashProps) {
           </Animated.View>
 
           {/* .reticle-lite — corners + scan-line paint above the card */}
-          <Animated.View style={[styles.reticle, IOS_RETICLE_LIFT, reticleStyle]} pointerEvents="none">
+          <Animated.View style={[styles.reticle, reticleStyle]} pointerEvents="none">
             <View style={[styles.corner, styles.cornerTL]} />
             <View style={[styles.corner, styles.cornerTR]} />
             <View style={[styles.corner, styles.cornerBR]} />
